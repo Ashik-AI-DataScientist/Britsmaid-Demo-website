@@ -49,8 +49,15 @@
  };
  const notify=message=>{let el=document.querySelector('#showcase-notice');if(!el){el=document.createElement('p');el.id='showcase-notice';el.setAttribute('role','status');document.body.append(el);}el.textContent=message;el.hidden=false;clearTimeout(window.showcaseNoticeTimer);window.showcaseNoticeTimer=setTimeout(()=>el.hidden=true,6500);};
  document.addEventListener('DOMContentLoaded',()=>{
-  const bar=document.createElement('aside');bar.className='showcase-banner';bar.setAttribute('aria-label','Public showcase');bar.innerHTML='<div><strong>Public showcase · sample data</strong><span>Use fictional details. Demo records stay in this browser for 24 hours. No real submissions, ID uploads or payments.</span></div><nav><a href="'+base+'/">Website</a><a href="'+base+'/admin/">Explore studio ↗</a><button type="button">Reset demo</button></nav>';document.body.prepend(bar);
-  bar.querySelector('button').onclick=()=>{try{localStorage.removeItem(key);sessionStorage.removeItem(key);}catch(e){}location.reload();};new ResizeObserver(()=>document.documentElement.style.setProperty('--showcase-height',bar.offsetHeight+'px')).observe(bar);
+  const isStudio=location.pathname.startsWith(base+'/admin');
+  if(isStudio){
+   const bar=document.createElement('aside');bar.className='showcase-banner';bar.setAttribute('aria-label','Admin demonstration');bar.innerHTML='<div><strong>Admin demonstration · real property listings</strong><span>Only the example leads, bookings and changes are simulated. Use fictional personal details. Demo records stay in this browser for 24 hours; no submissions, uploads or payments are processed.</span></div><nav><a href="'+base+'/">View website ↗</a><button type="button">Reset demo</button></nav>';document.body.prepend(bar);
+   bar.querySelector('button').onclick=()=>{try{localStorage.removeItem(key);sessionStorage.removeItem(key);}catch(e){}location.reload();};new ResizeObserver(()=>document.documentElement.style.setProperty('--showcase-height',bar.offsetHeight+'px')).observe(bar);
+  }else{
+   const footer=document.querySelector('footer .wrap');
+   if(footer){const note=document.createElement('p');note.className='showcase-site-note';note.textContent='Website preview · Property listings and photographs are real. For an actual enquiry or booking, please contact us on WhatsApp or email.';footer.append(note);}
+   document.querySelectorAll('.lead-form,.booking-enquiry,.feedback-card').forEach(form=>{const note=document.createElement('p');note.className='showcase-form-note';note.textContent='Preview form: nothing is sent to our team. Use fictional personal details to try this form. For a real enquiry, contact us directly on WhatsApp or email.';form.prepend(note);});
+  }
   function protect(){
    document.querySelectorAll('input[type=file]').forEach(el=>{if(!el.disabled)el.disabled=true;if(!el.nextElementSibling?.classList.contains('showcase-upload-note')){const note=document.createElement('small');note.className='showcase-upload-note';note.textContent='Uploads are disabled in the public showcase. Do not use real identity documents.';el.after(note);}});
    document.querySelectorAll('a[href^="/"]').forEach(a=>{const href=a.getAttribute('href');if(!href.startsWith('//')&&!href.startsWith(base+'/'))a.setAttribute('href',base+href);});

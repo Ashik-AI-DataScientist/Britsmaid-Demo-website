@@ -5,7 +5,7 @@ SERVICE_PAGES = {
         'description': 'Property management in Kerala for villas and holiday homes. Britsmaid handles guest enquiries, housekeeping, maintenance and owner reporting. Request a proposal.',
         'eyebrow': 'FOR PROPERTY OWNERS IN KERALA',
         'heading': 'Your property, properly managed.',
-        'intro': 'Property management in Kerala, from preparing your home for guests to keeping you informed after every stay. We work with villa and holiday-home owners in Kochi and Thrissur, with enquiries welcome from across Kerala.',
+        'intro': 'Property management in Kerala, from preparing your home for guests to keeping you informed after every stay. We care for homes across Kerala, including Kochi, Trivandrum, Thrissur, Calicut and Alleppey.',
         'service_name': 'Property management in Kerala',
         'sections': [
             ('One team for your holiday home', 'A short-term rental needs more than an online listing. Guests need clear communication, a clean home and someone to turn to during their stay. Owners need reliable upkeep and a clear record of bookings, income and expenses. Britsmaid brings those day-to-day responsibilities together.'),
@@ -15,10 +15,10 @@ SERVICE_PAGES = {
             ('Listing and guest enquiries', 'Prepare property descriptions and photographs, coordinate enquiries and manage agreed booking channels.'),
             ('Housekeeping and turnovers', 'Coordinate cleaning, linen and preparation between stays so the next guests arrive to a home ready for them.'),
             ('Property care', 'Arrange agreed inspections, maintenance coordination and updates when something needs your attention.'),
-            ('Owner reporting', 'Keep booking, income and expense information clear, with communication about the work carried out at your property.'),
+            ('Owner reporting', 'Follow property status, bookings, payments and payouts through our own branded live owner app, with clear updates from the team.'),
         ],
         'faqs': [
-            ('Do you manage properties outside Kochi?', 'We work with owners in Kochi and Thrissur and welcome enquiries from across Kerala. Share the exact location so we can confirm local operational coverage before an agreement.'),
+            ('Do you manage properties outside Kochi?', 'Yes. We serve owners across Kerala, including Trivandrum, Thrissur, Calicut and Alleppey as well as Kochi. Share your property location so we can discuss its management requirements.'),
             ('Can you manage an Airbnb or Booking.com listing?', 'We can discuss listing support, guest communication and operations for your existing listing, alongside the booking channels agreed for the property. See our Airbnb management service for the specific workflow.'),
             ('How are fees and the agreement decided?', 'The scope, property requirements and responsibilities are discussed individually. We provide a tailored proposal rather than advertising a fixed commission percentage.'),
             ('How do I get started?', 'Use the earnings calculator as an indicative starting point, or send your property details directly. Our team will discuss an assessment and prepare a proposal based on the property and local market.'),
@@ -45,7 +45,7 @@ SERVICE_PAGES = {
             ('Is Britsmaid part of Airbnb?', 'No. Britsmaid is an independent property management business. Airbnb is a separate booking platform; references to it describe the services owners ask us to support.'),
             ('Can I keep my existing listing?', 'Please share your existing listing link in the proposal form. We will review its setup and agree the account access and management arrangement with you.'),
             ('Will calendar links update every platform immediately?', 'No. iCal availability updates depend on each platform refreshing its feeds. Availability is checked before a direct booking is confirmed. Calendar links do not replace a full channel-manager connection.'),
-            ('Which locations can you support?', 'Our current owner services include Kochi and Thrissur. Enquiries from other parts of Kerala are welcome, subject to confirming local support for your property.'),
+            ('Which locations can you support?', 'We provide owner services across Kerala, including Kochi, Trivandrum, Thrissur, Calicut and Alleppey. Tell us where your home is located when requesting a proposal.'),
         ],
     },
     'short-term-rental-management.html': {
@@ -75,7 +75,7 @@ SERVICE_PAGES = {
 }
 
 PAGE_META = {
-    'stay.html': ('Private Villas in Kochi and Kerala | Britsmaid', 'Explore private 4-bedroom villas in Aluva and Kumbalangi, Kochi. View real photographs, amenities and guest capacity, then enquire on WhatsApp for your dates.'),
+    'stay.html': ('Holiday Homes and Private Stays in Kerala | Britsmaid', 'Discover Britsmaid homes across Kerala. Explore featured properties, real photographs, amenities and guest capacity, then enquire directly on WhatsApp.'),
     'partner-with-us.html': ('List Your Kerala Property for Management | Britsmaid', 'Tell Britsmaid about your Kerala villa or holiday home. Get a tailored property management proposal based on your location, amenities and goals.'),
     'sell-your-property.html': ('Sell Your Property in Kerala | Britsmaid', 'Share your Kerala property details, ownership status and selling plans with Britsmaid. Speak to our team about a tailored property sales enquiry.'),
 }
