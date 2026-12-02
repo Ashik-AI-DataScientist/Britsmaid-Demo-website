@@ -1,0 +1,91 @@
+"""Public SEO and navigation regression checks, using the isolated CMS database."""
+import json
+import re
+import unittest
+from html.parser import HTMLParser
+from urllib.parse import urlsplit, parse_qs
+from pathlib import Path
+import test_cms as baseline
+cms=baseline.cms
+
+class Elements(HTMLParser):
+    def __init__(self,source):
+        super().__init__();self.tags=[];self.feed(source)
+    def handle_starttag(self,tag,attrs):self.tags.append((tag,dict(attrs)))
+
+class SearchAndUI(unittest.TestCase):
+    def setUp(self):
+        self.client=cms.app.test_client()
+        with cms.app.app_context():
+            cms.db().execute("DELETE FROM settings WHERE key='site_url'");cms.db().commit()
+    def origin(self):
+        with cms.app.app_context():
+            cms.db().execute("INSERT OR REPLACE INTO settings(key,value) VALUES('site_url',?)",(json.dumps('https://britsmaid.example'),));cms.db().commit()
+    def test_service_pages_are_unique_crawlable_and_linked(self):
+        titles=[]
+        for name in cms.SERVICE_PAGES:
+            response=self.client.get('/'+name)
+            self.assertEqual(response.status_code,200)
+            self.assertEqual(len(re.findall(r'<h1\b',response.text)),1)
+            title=re.search(r'<title>(.*?)</title>',response.text).group(1)
+            titles.append(title);self.assertLessEqual(len(title),70)
+            self.assertIn('Kerala',response.text)
+            self.assertIn('Get my tailored proposal',response.text)
+            self.assertIn('Property management' if name=='property-management.html' else 'management',response.text)
+            self.assertIn('/'+name,self.client.get('/').text)
+        self.assertEqual(len(set(titles)),len(titles))
+    def test_canonicals_sitemap_and_private_indexing(self):
+        self.origin()
+        for path in ['/','/index.html','/stay.html',*('/'+p for p in cms.SERVICE_PAGES),'/stays/aluva-villa']:
+            response=self.client.get(path+'?utm_source=test')
+            self.assertNotIn('X-Robots-Tag',response.headers)
+            canonical=re.search(r'<link rel="canonical" href="([^"]+)"',response.text).group(1)
+            self.assertEqual(canonical,'https://britsmaid.example'+('/' if path=='/index.html' else path))
+            self.assertEqual(len(re.findall(r'<meta name="description"',response.text)),1)
+            self.assertIn('twitter:card',response.text)
+            for raw in re.findall(r'<script type="application/ld\+json">(.*?)</script>',response.text,re.S):json.loads(raw)
+        for name in cms.SERVICE_PAGES:self.assertIn('/'+name,self.client.get('/sitemap.xml').text)
+        for path in ['/feedback','/missing-page','/admin','/api/properties']:
+            self.assertIn('noindex',self.client.get(path).headers.get('X-Robots-Tag',''))
+        self.assertIn('Disallow: /calendar/',self.client.get('/robots.txt').text)
+    def test_preview_remains_noindex(self):
+        self.assertIn('noindex',self.client.get('/').headers['X-Robots-Tag'])
+        self.assertEqual(self.client.get('/robots.txt').text,'User-agent: *\nDisallow: /\n')
+        self.assertNotIn('<loc>',self.client.get('/sitemap.xml').text)
+    def test_public_links_and_self_hosted_fonts(self):
+        paths=['/','/stay.html',*('/'+p for p in cms.SERVICE_PAGES),'/partner-with-us.html','/sell-your-property.html','/stays/aluva-villa','/stays/kumbalangi-villa']
+        checked=set()
+        for path in paths:
+            source=self.client.get(path).text
+            self.assertNotIn('fonts.googleapis.com',source)
+            self.assertNotIn('fonts.gstatic.com',source)
+            self.assertIn('Skip to content',source)
+            self.assertEqual(source.count('id="main-content"'),1)
+            self.assertIn('/assets/professional.css',source)
+            for tag,attrs in Elements(source).tags:
+                target=attrs.get('href') or attrs.get('src','')
+                if not target.startswith('/') or target.startswith('//'):continue
+                route=urlsplit(target).path
+                if route in checked:continue
+                response=self.client.get(route,follow_redirects=True)
+                self.assertEqual(response.status_code,200,(path,target,response.status_code))
+                response.close();checked.add(route)
+        response=self.client.get('/assets/fonts/fonts.css');font_css=response.text;response.close()
+        for filename in re.findall(r'url\(\./([^)]+)\)',font_css):
+            response=self.client.get('/assets/fonts/'+filename)
+            self.assertEqual(response.status_code,200);response.close()
+    def test_villa_whatsapp_is_property_specific_without_javascript(self):
+        with cms.app.app_context():names={p['slug']:p['name'] for p in cms.property_rows(True)}
+        for slug in ('aluva-villa','kumbalangi-villa'):
+            name=names[slug]
+            source=self.client.get('/stays/'+slug).text
+            links=[a['href'] for tag,a in Elements(source).tags if tag=='a' and 'data-property-whatsapp' in a]
+            self.assertEqual(len(links),2)
+            for link in links:
+                self.assertIn('wa.me/919747083777',link)
+                self.assertIn(name,parse_qs(urlsplit(link).query)['text'][0])
+            self.assertIn('aria-controls="villa-photographs"',source)
+            self.assertIn('fetchpriority="high"',source)
+            self.assertNotIn('ILLUSTRATIVE IMAGE',source)
+
+if __name__=='__main__':unittest.main(verbosity=2)

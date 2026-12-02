@@ -38,7 +38,7 @@ def export(base='/Britsmaid-Demo-website'):
         from crm import calculate,STAGES
         lead=dict(id='LEAD-DEMO-SAMPLE',kind='proposal',stage='new',assigned_to='',follow_up='',version=1,created_at=stamp,updated_at=stamp,data=dict(answers=answers,source_page='/partner-with-us.html',estimate=calculate(answers)),history=[dict(actor='Public showcase',action='Sample lead',note='Fictional record for demonstrating the CRM.',created_at=stamp)])
         seed=dict(version=now.isoformat(),receipts={},stages=STAGES,content=dict(properties=props,reviews=[],settings=settings,media=[],activity=[]),leads=[lead],operations=dict(bookings=[booking],calendars=[dict(property_id=p['id'],feeds=[],summary=dict(feed_count=0,configured=False,needs_review=False),export_url='Showcase only · connect after backend deployment',preview=True) for p in props]))
-        paths=['/','/stay.html','/property-management.html','/partner-with-us.html','/sell-your-property.html','/privacy-policy.html','/cookie-policy.html','/terms.html','/feedback']+['/stays/'+p['slug'] for p in props]
+        paths=['/','/stay.html','/property-management.html','/airbnb-management.html','/short-term-rental-management.html','/partner-with-us.html','/sell-your-property.html','/privacy-policy.html','/cookie-policy.html','/terms.html','/feedback']+['/stays/'+p['slug'] for p in props]
         def write(path,source):
             source=source.replace('</head>','<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/assets/showcase.css"><script src="/assets/showcase-data.js"></script><script src="/assets/showcase.js"></script></head>')
             source=re.sub(r'((?:href|src|action)=")/(?!/)',lambda m:m[1]+base+'/',source)

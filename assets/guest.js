@@ -2,12 +2,15 @@
 document.addEventListener('DOMContentLoaded',function(){
   const feedback=document.querySelector('#visitor-feedback'), booking=document.querySelector('.booking-enquiry[data-managed-booking="true"]');
   async function submit(url,payload){
-    const auth=await fetch('/api/public-session',{cache:'no-store'});if(!auth.ok)throw new Error('Unable to start a secure request. Please refresh and retry.');
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),payload instanceof FormData?120000:20000);
+    try{
+    const auth=await fetch('/api/public-session',{cache:'no-store',signal:controller.signal});if(!auth.ok)throw Object.assign(new Error('Unable to start a secure request. Please refresh and retry.'),{status:auth.status});
     const {csrf}=await auth.json();
     const multipart=payload instanceof FormData;
-    const response=await fetch(url,{method:'POST',headers:{...(!multipart?{'Content-Type':'application/json'}:{}),'X-CSRF-Token':csrf},body:multipart?payload:JSON.stringify(payload)});
+    const response=await fetch(url,{method:'POST',headers:{...(!multipart?{'Content-Type':'application/json'}:{}),'X-CSRF-Token':csrf},body:multipart?payload:JSON.stringify(payload),signal:controller.signal});
     let result;try{result=await response.json();}catch(error){throw new Error('We could not confirm delivery. Please contact Britsmaid directly.');}
-    if(!response.ok||!result.accepted)throw new Error(result.error||'Please check your details and try again.');return result;
+    if(!response.ok||!result.accepted)throw Object.assign(new Error(result.error||'Please check your details and try again.'),{status:response.status});return result;
+    }finally{clearTimeout(timer);}
   }
   if(feedback){
     const selectedProperty=new URLSearchParams(location.search).get('property');
@@ -43,20 +46,24 @@ document.addEventListener('DOMContentLoaded',function(){
       const data=new FormData(booking),payload={request_id:requestId,property_id:booking.dataset.propertyId,name:data.get('guest_name').trim(),phone:data.get('phone').trim(),email:data.get('email').trim(),check_in:data.get('check_in'),check_out:data.get('check_out'),guests:data.get('guests'),notes:data.get('notes').trim(),consent:booking.elements.consent.checked,website_url:data.get('website_url')};
       const registration=window.BritsmaidGuestRegistration?.read()||{guests:[],files:[]};payload.guest_manifest=registration.guests;payload.id_consent=booking.elements.id_consent?.checked||false;payload.guardian_consent=booking.elements.guardian_consent?.checked||false;
       let body=payload;if(registration.guests.length){body=new FormData();body.append('payload',JSON.stringify(payload));for(const [key,file] of registration.files)body.append(key,file);}
-      const buttons=Array.from(booking.querySelectorAll('[type=submit]'));buttons.forEach(x=>x.disabled=true);output.classList.remove('error');output.textContent='Saving your booking enquiry…';
+      const preparedMessage=window.BritsmaidBooking.message(booking);
+      const controls=Array.from(booking.querySelectorAll('input,select,textarea,button'));
+      const disabledBefore=controls.map(x=>x.disabled);controls.forEach(x=>x.disabled=true);
+      output.classList.remove('error');output.textContent='Saving your booking enquiry…';
       try{
         const receipt=await submit('/api/bookings',body);savedReference=receipt.reference;
-        const message=['Hello Britsmaid, I would like to enquire about a stay.','','Reference: '+receipt.reference,'Property: '+booking.dataset.property,'Check-in: '+payload.check_in,'Check-out: '+payload.check_out,'Guests: '+payload.guests,'Name: '+payload.name,'Phone: '+(payload.phone||'Not provided'),'Email: '+(payload.email||'Not provided'),'Notes: '+(payload.notes||'None'),'','Please confirm availability, the total price, cancellation terms and the payment link.'].join('\n');
-        shares.replaceChildren();
-        for(const kind of [channel,channel==='email'?'whatsapp':'email']){
-          const link=document.createElement('a');link.className=kind===channel?'btn-primary':'btn-secondary';
-          link.textContent=kind==='email'?'Continue in your email app ↗':'Continue in WhatsApp ↗';
-          link.href=kind==='email'?'mailto:'+((window.BritsmaidContact||{}).email||'contact@britsmaid.in')+'?subject='+encodeURIComponent('Booking enquiry '+receipt.reference+' — '+booking.dataset.property)+'&body='+encodeURIComponent(message):'https://wa.me/'+((window.BritsmaidContact||{}).whatsapp||'919747083777')+'?text='+encodeURIComponent(message);
-          if(kind==='whatsapp'){link.target='_blank';link.rel='noopener noreferrer';}shares.append(link);
-        }
+        window.BritsmaidBooking.links(shares,booking,receipt.reference,channel,preparedMessage);
         shares.hidden=false;output.textContent='Your enquiry is saved. Reference: '+receipt.reference+'. Continue below and press Send in your app. Your booking is not confirmed and no payment has been taken.';
-      }catch(error){output.classList.add('error');output.textContent=error.message;}
-      finally{buttons.forEach(x=>x.disabled=false);}
+      }catch(error){
+        output.classList.add('error');output.textContent=error.message;
+        // A network/server failure must never prevent a direct booking enquiry.
+        // Known validation failures still need correction before a draft is offered.
+        if(!error.status||error.status>=500){
+          window.BritsmaidBooking.links(shares,booking,null,channel,preparedMessage);
+          output.textContent='We could not confirm that this enquiry was saved online. You can still send your property details and dates directly using WhatsApp or email below. No booking has been confirmed.';
+        }
+      }
+      finally{controls.forEach((x,i)=>x.disabled=disabledBefore[i]);}
     });
     const panel=document.querySelector('#availability-calendar');let month=new Date(today+'T12:00:00');month=new Date(month.getFullYear(),month.getMonth(),1);
     function draw(){

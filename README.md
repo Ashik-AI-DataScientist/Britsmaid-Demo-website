@@ -26,6 +26,7 @@ Start locally by double-clicking `Start Britsmaid.cmd`. Keep its window open. We
 - `deliverables/`: finished reports and documents for the business.
 - `previews/website/`: local screenshots, excluded from publishing.
 - `archive/`: historical integration screenshots and older static test scripts, excluded from publishing.
+- `guides/SEO-AND-UI-REVIEW.md`: the December public design/SEO audit, test coverage and production indexing checklist.
 - `.data/`: private local database, account details, ID key and uploads; never publish.
 - `.publish-repo/`: local Git publishing checkout; never copy into hosting images.
 - `dist/` and `test-results/`: generated snapshots and isolated test output, not application source.

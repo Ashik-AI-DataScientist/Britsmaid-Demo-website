@@ -21,13 +21,25 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     navEl.addEventListener('click', function (event) { if (event.target.closest('a')) closeMenu(); });
     document.addEventListener('keydown', function (event) { if (event.key === 'Escape' && navEl.classList.contains('open')) { closeMenu(); menuBtn.focus(); } });
-    window.addEventListener('resize', function () { if (window.innerWidth > 860) closeMenu(); });
+    window.addEventListener('resize', function () { if (window.innerWidth > 900) closeMenu(); });
   }
   var page = location.pathname.split('/').pop() || 'index.html';
   document.querySelectorAll('nav a').forEach(function (link) {
     var target = new URL(link.href, location.href);
     if ((!target.hash && target.pathname === location.pathname) || (location.pathname.startsWith('/stays/') && target.pathname === '/stay.html')) link.setAttribute('aria-current', 'page');
   });
+  // Pointer motion is decorative only; touch and reduced-motion users get a still hero.
+  var hero = document.querySelector('.home-hero'), orbit = document.querySelector('.hero-orbit');
+  if (hero && orbit && window.matchMedia('(hover: hover) and (pointer: fine)').matches && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    var frame = 0, mx = 0, my = 0;
+    hero.addEventListener('pointermove', function (event) {
+      var rect = hero.getBoundingClientRect();
+      mx = (event.clientX - rect.left - rect.width / 2) / rect.width * 22;
+      my = (event.clientY - rect.top - rect.height / 2) / rect.height * 16;
+      if (!frame) frame = requestAnimationFrame(function () { orbit.style.translate = mx + 'px ' + my + 'px'; frame = 0; });
+    });
+    hero.addEventListener('pointerleave', function () { if (frame) cancelAnimationFrame(frame); frame = 0; orbit.style.translate = '0px 0px'; });
+  }
   var iconPaths = [
     '<path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/><path class="icon-detail" d="M9 21v-8h6v8"/>',
     '<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M7 3v8m10-8v8M3 12h18"/><path class="icon-detail" d="m9 16 2 2 4-4"/>',
@@ -36,7 +48,7 @@ document.addEventListener('DOMContentLoaded', function () {
     '<path d="M16 4a5 5 0 0 0-6 6L3 17a3 3 0 0 0 4 4l7-7a5 5 0 0 0 6-6l-4 3-3-3Z"/>',
     '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6M9 11h6"/><path class="icon-detail" d="m9 16 2 2 4-4"/>'
   ];
-  document.querySelectorAll('.vcard, .services .item, .why-grid .item').forEach(function (card, index) {
+  document.querySelectorAll('.home-service-grid article, .vcard, .services .item, .why-grid .item').forEach(function (card, index) {
     var icon = document.createElement('span');
     icon.className = 'feature-icon';
     icon.setAttribute('aria-hidden', 'true');

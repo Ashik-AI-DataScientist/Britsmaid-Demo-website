@@ -41,7 +41,7 @@ document.addEventListener('DOMContentLoaded',()=>{
    scenario=clean({location:form.elements.location.value,bedrooms:form.elements.bedrooms.value,land_cents:form.elements.land_cents.value,amenities:new FormData(form).getAll('amenities')});
    if(!scenario){error.textContent='Please check the location, bedrooms and land extent.';return;}
    error.textContent='';const estimate=window.BritsmaidEarnings.calculate(scenario),money=n=>'₹'+n.toLocaleString('en-IN'),range=money(estimate.low)+' – '+money(estimate.high)+' / month';
-   result.hidden=false;result.querySelector('.range').textContent=range;result.querySelector('.assumptions').textContent='Illustrative nightly rate: '+money(estimate.nightly)+'; 30-day month at 45–60% occupancy. Before operating costs, fees and taxes. Location is not used in this generic estimate.';
+   result.hidden=false;result.querySelector('.range').textContent=range;result.querySelector('.assumptions').textContent='Illustrative nightly rate: '+money(estimate.nightly)+'; 30-day month at 45–60% occupancy. Before operating costs, fees and taxes. A tailored proposal follows a property assessment and local market review.';
    const query=new URLSearchParams({source:'tailored_proposal',location:scenario.location,bedrooms:scenario.bedrooms,land_cents:scenario.land_cents,amenities:scenario.amenities.join(',')});cta.href='partner-with-us.html?'+query+'#enquiry';
    store(scenarioKey,{input:scenario,saved_at:Date.now()});window.BritsmaidScenario={input:scenario,estimate};prompt(range);
   });

@@ -1,5 +1,51 @@
+// Shared by direct WhatsApp links, static previews and saved booking enquiries.
+window.BritsmaidBooking = {
+  message: function (form, reference) {
+    var d = new FormData(form);
+    var clean = function (key) { return String(d.get(key) || '').trim(); };
+    return ['Hello Britsmaid, I would like to enquire about a stay.', '',
+      'Property: ' + form.dataset.property,
+      'Check-in: ' + (clean('check_in') || 'Please help me choose dates'),
+      'Check-out: ' + (clean('check_out') || 'To be discussed'),
+      'Guests: ' + (clean('guests') || 'To be discussed'),
+      'Name: ' + (clean('guest_name') || 'Not provided'),
+      'Phone: ' + (clean('phone') || 'Not provided'),
+      'Email: ' + (clean('email') || 'Not provided'),
+      'Notes: ' + (clean('notes') || 'None'),
+      ...(reference ? ['Reference: ' + reference] : []),
+      ...(form.dataset.propertyUrl ? ['Property page: ' + form.dataset.propertyUrl] : []),
+      '', 'Please confirm availability, the total price and booking terms.'].join('\n');
+  },
+  href: function (channel, message, property) {
+    var contact = window.BritsmaidContact || {};
+    return channel === 'email' ? 'mailto:' + (contact.email || 'contact@britsmaid.in') + '?subject=' + encodeURIComponent('Booking enquiry — ' + property) + '&body=' + encodeURIComponent(message) : 'https://wa.me/' + (contact.whatsapp || '919747083777') + '?text=' + encodeURIComponent(message);
+  },
+  links: function (container, form, reference, channel, preparedMessage) {
+    container.replaceChildren();
+    var message = preparedMessage || window.BritsmaidBooking.message(form);
+    if (reference) message += '\nReference: ' + reference;
+    [channel, channel === 'email' ? 'whatsapp' : 'email'].forEach(function (kind) {
+      var a = document.createElement('a');
+      a.className = kind === channel ? 'btn-primary' : 'btn-secondary';
+      a.textContent = kind === 'email' ? 'Continue in your email app ↗' : 'Continue in WhatsApp ↗';
+      a.href = window.BritsmaidBooking.href(kind, message, form.dataset.property);
+      if (kind === 'whatsapp') { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+      container.append(a);
+    });
+    container.hidden = false;
+  }
+};
+
 document.addEventListener('DOMContentLoaded', function () {
   var form = document.querySelector('.booking-enquiry');
+  if (form) {
+    function updateDirectLinks() {
+      var href = window.BritsmaidBooking.href('whatsapp', window.BritsmaidBooking.message(form), form.dataset.property);
+      document.querySelectorAll('[data-property-whatsapp]').forEach(function (a) { a.href = href; });
+    }
+    form.addEventListener('input', updateDirectLinks);
+    updateDirectLinks();
+  }
   if (form && form.dataset.managedBooking !== 'true') {
     var checkIn = form.elements.check_in, checkOut = form.elements.check_out;
     var now = new Date();
@@ -18,10 +64,9 @@ document.addEventListener('DOMContentLoaded', function () {
     form.addEventListener('submit', function (event) {
       event.preventDefault(); validateDates(); if (!form.reportValidity()) return;
       var data = new FormData(form);
-      var pretty = function (date) { return new Date(date + 'T12:00:00').toLocaleDateString('en-GB', {day:'numeric',month:'short',year:'numeric'}); };
-      var message = ['Hello Britsmaid, I would like to enquire about a stay.', '', 'Villa: ' + form.dataset.property, 'Check-in: ' + pretty(data.get('check_in')), 'Check-out: ' + pretty(data.get('check_out')), 'Guests: ' + data.get('guests'), 'Name: ' + (data.get('guest_name').trim() || 'Not provided'), 'Notes: ' + (data.get('notes').trim() || 'None'), '', 'Please confirm availability, the total price and booking terms.'].join('\n');
+      var message = window.BritsmaidBooking.message(form);
       var channel = event.submitter && event.submitter.value === 'email' ? 'email' : 'whatsapp';
-      var href = channel === 'email' ? 'mailto:' + ((window.BritsmaidContact || {}).email || 'contact@britsmaid.in') + '?subject=' + encodeURIComponent('Stay enquiry — ' + form.dataset.property) + '&body=' + encodeURIComponent(message) : 'https://wa.me/' + ((window.BritsmaidContact || {}).whatsapp || '919747083777') + '?text=' + encodeURIComponent(message);
+      var href = window.BritsmaidBooking.href(channel, message, form.dataset.property);
       form.dispatchEvent(new CustomEvent('booking:prepared', {detail:{channel:channel,href:href,message:message}}));
       var link = document.createElement('a'); link.href = href;
       if (channel === 'whatsapp') { link.target = '_blank'; link.rel = 'noopener noreferrer'; }
@@ -30,6 +75,13 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
   var gallery = document.querySelector('.property-gallery'), dialog = document.querySelector('.photo-viewer');
+  var toggle = document.querySelector('.gallery-toggle');
+  if (gallery && toggle) toggle.addEventListener('click', function () {
+    var expanded = gallery.classList.toggle('gallery-expanded');
+    toggle.setAttribute('aria-expanded', String(expanded));
+    toggle.textContent = expanded ? 'Show fewer photographs' : 'Show all ' + gallery.querySelectorAll('.photo-tile').length + ' photographs';
+    if (!expanded) gallery.scrollIntoView({block:'start'});
+  });
   if (gallery && dialog) {
     var buttons = Array.from(gallery.querySelectorAll('.photo-tile')), selected = 0, opener;
     function show(index) {

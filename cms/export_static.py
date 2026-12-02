@@ -20,7 +20,7 @@ def export(base_path):
     output=ROOT/'dist'/datetime.now().strftime('public-%Y%m%d-%H%M%S-%f')
     output.mkdir(parents=True)
     with cms.app.app_context(): props=cms.property_rows()
-    paths=['/','/stay.html','/property-management.html','/partner-with-us.html','/sell-your-property.html','/privacy-policy.html','/cookie-policy.html','/terms.html']+['/stays/'+p['slug'] for p in props]
+    paths=['/','/stay.html','/property-management.html','/airbnb-management.html','/short-term-rental-management.html','/partner-with-us.html','/sell-your-property.html','/privacy-policy.html','/cookie-policy.html','/terms.html']+['/stays/'+p['slug'] for p in props]
     with cms.app.test_client() as client:
         for path in paths:
             response=client.get(path)

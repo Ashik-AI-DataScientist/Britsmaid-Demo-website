@@ -16,6 +16,7 @@ import os
 import re
 import secrets
 from review_ratings import rating_value, rating_summary
+from seo_content import SERVICE_PAGES, PAGE_META, PUBLIC_PAGES, PROPERTY_META
 import sqlite3
 import time
 from datetime import datetime, timezone, timedelta
@@ -43,9 +44,9 @@ app.config.update(SECRET_KEY=os.environ.get('SECRET_KEY') or secret_path.read_te
                   PERMANENT_SESSION_LIFETIME=timedelta(hours=8))
 Image.MAX_IMAGE_PIXELS = 40_000_000
 DEFAULT_SETTINGS = dict(site_name='Britsmaid', site_url='', hero_title='Exceptional homes.', hero_emphasis='Expertly cared for.',
-    hero_intro='UK-standard hospitality management for villas and holiday homes across Kerala — guest bookings, upkeep and reporting, handled end to end.',
+    hero_intro='Guest enquiries, housekeeping, property care and clear owner reporting for villas and holiday homes in Kerala. One team to look after the details.',
     hero_image='/assets/villa-exterior.jpg', whatsapp='919747083777', email='contact@britsmaid.in', phone='+91 97470 83777',
-    home_seo_title='Britsmaid — Villas & Property Management in Kerala', home_seo_description='Discover private villas in Aluva and Kumbalangi, Kochi. Thoughtful stays and complete property management in Kerala with Britsmaid.')
+    home_seo_title='Property Management Kerala and Private Villas | Britsmaid', home_seo_description='Property management, Airbnb hosting support and short-term rental management in Kerala. Explore Britsmaid villas in Kochi or request a tailored owner proposal.')
 
 def now():
     return datetime.now(timezone.utc).isoformat(timespec='seconds')
@@ -63,7 +64,14 @@ def close_db(error=None):
         g.db.close()
 
 def settings():
-    return {**DEFAULT_SETTINGS, **{r['key']:json.loads(r['value']) for r in db().execute('SELECT * FROM settings')}}
+    result={**DEFAULT_SETTINGS, **{r['key']:json.loads(r['value']) for r in db().execute('SELECT * FROM settings')}}
+    # Upgrade only the known old starter copy, never replace owner-written content.
+    legacy={'hero_intro':'UK-standard hospitality management for villas and holiday homes across Kerala — guest bookings, upkeep and reporting, handled end to end.',
+            'home_seo_title':'Britsmaid — Villas & Property Management in Kerala',
+            'home_seo_description':'Discover private villas in Aluva and Kumbalangi, Kochi. Thoughtful stays and complete property management in Kerala with Britsmaid.'}
+    for key,value in legacy.items():
+        if result.get(key)==value:result[key]=DEFAULT_SETTINGS[key]
+    return result
 
 def initialise():
     with app.app_context():
@@ -117,7 +125,9 @@ def headers(response):
     if request.path.startswith('/admin'):
         response.headers['Cache-Control']='no-store'
         response.headers['X-Robots-Tag']='noindex, nofollow'
-    elif response.content_type.startswith('text/html') and not settings().get('site_url'):
+    elif response.content_type.startswith('text/html') and (not settings().get('site_url') or response.status_code>=400 or request.path.startswith(('/feedback','/api/'))):
+        response.headers['X-Robots-Tag']='noindex, nofollow'
+    elif request.path.startswith('/api/'):
         response.headers['X-Robots-Tag']='noindex, nofollow'
     return response
 
@@ -352,11 +362,22 @@ def description_blocks(value):
         if paragraph: blocks.append({'kind':'p','text':' '.join(paragraph)});paragraph.clear()
     for line in value.splitlines():
         line=line.strip()
+        line=re.sub(r'^-\s*—\s*(.+?)(\d+(?:\.\d+)?\s*km)$',r'- \1 — \2',line)
         if not line: flush()
         elif line.startswith('## '): flush();blocks.append({'kind':'h2','text':line[3:]})
         elif line.startswith('- '): flush();blocks.append({'kind':'li','text':line[2:]})
         else: paragraph.append(line)
     flush();return blocks
+
+def property_blocks(p):
+    blocks=description_blocks(p['description'])
+    # Old starter descriptions repeated the summary and amenities twice.
+    if len(blocks)>1 and blocks[0]['kind']=='h2' and blocks[1]=={'kind':'p','text':p['summary']}:
+        blocks=blocks[2:]
+    if blocks and blocks[0]=={'kind':'h2','text':'At a glance'}:
+        end=next((i for i,b in enumerate(blocks[1:],1) if b['kind']=='h2'),len(blocks))
+        if all(b['kind']=='li' and b['text'] in p['amenities'] for b in blocks[1:end]):blocks=blocks[end:]
+    return blocks
 
 def shell_parts():
     source=(ROOT/'pages'/'index.html').read_text(encoding='utf-8')
@@ -368,12 +389,27 @@ def seo_document(source,title,description,canonical,image=None,schema=None):
     source=re.sub(r'<link rel="canonical"[^>]*>','',source)
     tags=''
     if canonical: tags+='<link rel="canonical" href="'+html.escape(canonical,quote=True)+'">'
-    for key,value in [('og:title',title),('og:description',description),('og:type','website'),('og:url',canonical),('og:image',image or '')]:
+    for key,value in [('og:title',title),('og:description',description),('og:type','website'),('og:locale','en_IN'),('og:site_name','Britsmaid'),('og:url',canonical),('og:image',image or '')]:
         if value: tags+='<meta property="'+key+'" content="'+html.escape(value,quote=True)+'">'
+    for key,value in [('twitter:card','summary_large_image' if image else 'summary'),('twitter:title',title),('twitter:description',description),('twitter:image',image)]:
+        if value:tags+='<meta name="'+key+'" content="'+html.escape(value,quote=True)+'">'
+    tags+='<meta name="theme-color" content="#193c34">'
     if schema: tags+='<script type="application/ld+json">'+json.dumps(schema,ensure_ascii=False).replace('<','\\u003c')+'</script>'
     return source.replace('</head>',tags+'</head>')
 
 def contacts(source,s):
+    # Keep all public navigation consistent, including legacy and system pages.
+    header,footer=shell_parts()
+    source=re.sub(r'<header>.*?</header>',lambda m:header,source,count=1,flags=re.S)
+    source=re.sub(r'<footer\b.*?</footer>',lambda m:footer,source,count=1,flags=re.S)
+    source=re.sub(r'(<body\b[^>]*>)',r'\1<a class="skip-link" href="#main-content">Skip to content</a>',source,count=1)
+    if '<main' not in source:
+        source=source.replace('</header>','</header><main id="main-content">',1).replace('<footer','</main><footer',1)
+    elif 'id="main-content"' not in source:
+        source=source.replace('<main>','<main id="main-content">',1)
+    # Public fonts are self-hosted, so the UI doesn't depend on Google's font servers.
+    source=re.sub(r'<link\b[^>]*href="https://fonts\.(?:googleapis|gstatic)\.com[^>]*>','',source)
+    source=source.replace('</head>','<link rel="stylesheet" href="/assets/fonts/fonts.css"><link rel="stylesheet" href="/assets/professional.css"></head>')
     feedback_link='<a href="/feedback">Leave feedback</a>'
     source=source.replace('>Cookies</a>','>Cookies</a> &middot; '+feedback_link)
     source=source.replace('</body>','<script src="/assets/privacy.js"></script></body>')
@@ -399,7 +435,16 @@ def replace_collection(source, replacement):
     raise RuntimeError('The property collection markup is incomplete.')
 
 def render_public(name):
-    s=settings();source=(ROOT/'pages'/name).read_text(encoding='utf-8');props=property_rows()
+    s=settings();props=property_rows()
+    if name in SERVICE_PAGES:
+        header,footer=shell_parts();page=SERVICE_PAGES[name];base=s['site_url'];canonical=base+'/'+name if base else ''
+        source=render_template('service.html',page=page,services=SERVICE_PAGES,current_page=name,header=header,footer=footer)
+        schema={'@context':'https://schema.org','@graph':[{'@type':'Service','name':page['service_name'],'description':page['description'],'areaServed':{'@type':'State','name':'Kerala'},'provider':{'@type':'Organization','name':s['site_name'],'telephone':s['phone'],'email':s['email']}}]}
+        if canonical:
+            schema['@graph'][0]['url']=canonical
+            schema['@graph'].append(breadcrumbs(base,[('Home','/'),(page['service_name'],'/'+name)]))
+        return contacts(root_paths(seo_document(source,page['title'],page['description'],canonical,base+'/assets/interior.jpg' if base else '',schema)),s)
+    source=(ROOT/'pages'/name).read_text(encoding='utf-8')
     public_reviews=reviews_for()
     for p in props:p['review_summary']=rating_summary([r for r in public_reviews if r['property_id']==p['id']])
     cards=render_template('cards.html',properties=props)
@@ -414,12 +459,17 @@ def render_public(name):
             source=source.replace('<section class="hero home-hero no-border">','<section class="hero home-hero no-border" style="--hero-photo:url(\''+html.escape(s['hero_image'],quote=True)+'\')">')
             review_section=render_template('reviews.html',reviews=public_reviews[:6],properties=props)
             source=source.replace('<section id="management">',review_section+'<section id="management">')
-            base=s['site_url'];schema={'@context':'https://schema.org','@type':'Organization','name':s['site_name'],'email':s['email'],'telephone':s['phone']}
+            base=s['site_url'];schema={'@context':'https://schema.org','@type':'Organization','name':s['site_name'],'email':s['email'],'telephone':s['phone'],'areaServed':{'@type':'State','name':'Kerala'}}
             if base: schema.update(url=base,logo=base+'/assets/britsmaid-mark.png')
             source=seo_document(source,s['home_seo_title'],s['home_seo_description'],base+'/' if base else '',base+s['hero_image'] if base else '',schema)
     if name!='index.html':
         title=re.search(r'<title>(.*?)</title>',source,re.S).group(1);desc=re.search(r'<meta name="description" content="(.*?)"',source)
-        source=seo_document(source,html.unescape(title),html.unescape(desc.group(1)) if desc else '',s['site_url']+'/'+name if s['site_url'] else '')
+        title,description=PAGE_META.get(name,(html.unescape(title),html.unescape(desc.group(1)) if desc else ''))
+        base=s['site_url'];canonical=base+'/'+name if base else '';schema=None
+        if name=='stay.html':
+            items=[{'@type':'ListItem','position':i+1,'name':p['name'],**({'url':base+'/stays/'+p['slug']} if base else {})} for i,p in enumerate(props)]
+            schema={'@context':'https://schema.org','@type':'ItemList','name':'Britsmaid private villas in Kerala','itemListElement':items}
+        source=seo_document(source,title,description,canonical,base+s['hero_image'] if base else '',schema)
     return contacts(root_paths(source),s)
 
 @app.get('/')
@@ -432,29 +482,41 @@ def villa(slug):
     if not p: abort(404)
     s=settings();header,footer=shell_parts();base=s['site_url'];canonical=base+'/stays/'+slug if base else ''
     reviews=reviews_for(p['id']);p['review_summary']=rating_summary(reviews)
-    source=render_template('villa.html',p=p,header=header,footer=footer,blocks=description_blocks(p['description']),reviews=reviews)
-    schema={'@context':'https://schema.org','@type':'LodgingBusiness','name':p['name'],'description':p['summary'],'numberOfRooms':p['bedrooms'],'address':{'@type':'PostalAddress','addressLocality':p['location'],'addressCountry':'IN'}}
+    from urllib.parse import urlencode
+    quick_message='Hello Britsmaid, I would like to enquire about '+p['name']+' in '+p['location']+'. Please help me with availability and booking terms.'
+    quick_whatsapp='https://wa.me/'+s['whatsapp']+'?'+urlencode({'text':quick_message})
+    source=render_template('villa.html',p=p,header=header,footer=footer,blocks=property_blocks(p),reviews=reviews,quick_whatsapp=quick_whatsapp,property_url=canonical)
+    schema={'@context':'https://schema.org','@type':'LodgingBusiness','name':p['name'],'description':p['summary'],'numberOfRooms':p['bedrooms'],'telephone':s['phone'],'address':{'@type':'PostalAddress','addressLocality':p['location'],'addressRegion':'Kerala','addressCountry':'IN'},'containsPlace':{'@type':'Accommodation','numberOfBedrooms':p['bedrooms'],'numberOfBathroomsTotal':p['bathrooms'],'occupancy':{'@type':'QuantitativeValue','value':p['guests']}}}
     if base: schema.update(url=canonical,image=[base+x['url'] for x in p['photos']])
-    source=seo_document(source,p.get('seo_title') or p['name']+' | Britsmaid',p.get('seo_description') or p['summary'],canonical,base+p['photos'][0]['url'] if base and p['photos'] else '',schema)
+    if canonical:schema={'@context':'https://schema.org','@graph':[schema,breadcrumbs(base,[('Home','/'),('Private villas','/stay.html'),(p['name'],'/stays/'+slug)])]}
+    title=p.get('seo_title') or p['name']+' | '+str(p['bedrooms'])+' Bedroom Villa | Britsmaid'
+    description=p.get('seo_description') or f"{p['bedrooms']}-bedroom private villa in {p['location']} for up to {p['guests']} guests. View real photos and amenities, then enquire on WhatsApp for your dates."
+    starter=PROPERTY_META.get(slug,{})
+    if title==starter.get('legacy_title'):title=starter['title']
+    if description==starter.get('legacy_description'):description=starter['description']
+    source=seo_document(source,title,description,canonical,base+p['photos'][0]['url'] if base and p['photos'] else '',schema)
     return contacts(root_paths(source),s)
 
 @app.get('/<name>.html')
 def pages(name):
     legacy={'aluva-villa':'aluva-villa','kumbalangi-villa':'kumbalangi-villa','property-detail':'aluva-villa'}
     if name in legacy: return redirect('/stays/'+legacy[name],code=301)
-    if name not in ('stay','property-management','partner-with-us','sell-your-property','privacy-policy','terms','cookie-policy'): abort(404)
+    if name not in PUBLIC_PAGES: abort(404)
     return render_public(name+'.html')
 
 @app.get('/robots.txt')
 def robots():
-    base=settings()['site_url'];body='User-agent: *\nDisallow: /\n' if not base else 'User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nSitemap: '+base+'/sitemap.xml\n'
+    base=settings()['site_url'];body='User-agent: *\nDisallow: /\n' if not base else 'User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /feedback\nDisallow: /calendar/\nSitemap: '+base+'/sitemap.xml\n'
     return app.response_class(body,mimetype='text/plain')
 
 @app.get('/sitemap.xml')
 def sitemap():
-    base=settings()['site_url'];paths=['/','/stay.html','/property-management.html','/partner-with-us.html','/sell-your-property.html']+['/stays/'+p['slug'] for p in property_rows()]
+    base=settings()['site_url'];paths=['/','/stay.html',*('/'+p for p in SERVICE_PAGES),'/partner-with-us.html','/sell-your-property.html']+['/stays/'+p['slug'] for p in property_rows()]
     items=''.join('<url><loc>'+html.escape(base+p)+'</loc></url>' for p in paths) if base else ''
     return app.response_class('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+items+'</urlset>',mimetype='application/xml')
+
+def breadcrumbs(base,items):
+    return {'@type':'BreadcrumbList','itemListElement':[{'@type':'ListItem','position':i+1,'name':name,'item':base+path} for i,(name,path) in enumerate(items)]}
 
 @app.get('/health')
 def health():
