@@ -14,6 +14,21 @@ class Elements(HTMLParser):
     def handle_starttag(self,tag,attrs):self.tags.append((tag,dict(attrs)))
 
 class SearchAndUI(unittest.TestCase):
+    def test_card_highlights_and_calculator_word_spacing(self):
+        property_data = dict(slug='features-test', name='Feature test', location='Kerala',
+                             bedrooms=4, guests=8, bathrooms=4, photos=[],
+                             amenities=['Feature '+str(n) for n in range(1,9)])
+        with cms.app.test_request_context('/'):
+            from flask import render_template
+            card = render_template('cards.html', properties=[property_data])
+        self.assertIn('Feature 6', card)
+        self.assertNotIn('Feature 7', card)
+        self.assertIn('+2 more', card)
+        for path in ['/', '/partner-with-us.html']:
+            source = self.client.get(path).text
+            self.assertIn('What could your home earn?</h2>', source)
+            self.assertNotIn('What could your<br>', source)
+
     def setUp(self):
         self.client=cms.app.test_client()
         with cms.app.app_context():
