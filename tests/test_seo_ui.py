@@ -34,6 +34,20 @@ class SearchAndUI(unittest.TestCase):
             self.assertIn('Property management' if name=='property-management.html' else 'management',response.text)
             self.assertIn('/'+name,self.client.get('/').text)
         self.assertEqual(len(set(titles)),len(titles))
+    def test_management_scope_owner_reporting_and_property_options(self):
+        home=self.client.get('/').text
+        self.assertIn('live income',home.lower())
+        for path in ['/property-management.html','/airbnb-management.html','/short-term-rental-management.html','/partner-with-us.html']:
+            source=self.client.get(path).text
+            self.assertEqual(source.count('id="owner-app"'),1)
+            for phrase in ['additional revenue','taxes','charges','synchronised calendar','before-and-after']:
+                self.assertIn(phrase,source.lower(),(path,phrase))
+            self.assertIn('agreed payout schedule',source)
+            self.assertEqual(len(re.findall(r'<h1\b',source)),1)
+        proposal=self.client.get('/partner-with-us.html').text
+        self.assertIn('<option>Farm stay</option>',proposal)
+        self.assertIn('<option>Resort</option>',proposal)
+        self.assertIn('name="bedrooms" required min="1" max="500"',proposal)
     def test_canonicals_sitemap_and_private_indexing(self):
         self.origin()
         for path in ['/','/index.html','/stay.html',*('/'+p for p in cms.SERVICE_PAGES),'/stays/aluva-villa']:

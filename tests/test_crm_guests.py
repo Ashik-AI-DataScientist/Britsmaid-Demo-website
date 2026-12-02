@@ -41,8 +41,18 @@ class CRMGuestTests(unittest.TestCase):
             d=self.roi();d['form_type']=kind;d['source_page']='/partner-with-us.html';d['answers'].update(property_type='Villa',contact_method='Email',contact_time='Any time during business hours',furnished='Fully furnished',current_status='Vacant',main_goal='Earn from short-term stays',size='1000',size_unit='Square feet',title_status='Clear title — sole owner',reason='Test sale',timeline='Flexible',listed_elsewhere='No',open_to_interim_management='Yes',description='Property story retained',amenities_notes='Test amenities')
             response=self.guest.post('/api/leads',json=d,headers=self.h);self.assertEqual(response.status_code,200,response.text)
         leads=self.client.get('/admin/api/leads').json['leads'];self.assertEqual({l['kind'] for l in leads},{'management','proposal','sale'});self.assertTrue(all(l['data']['answers']['description']=='Property story retained' for l in leads))
+    def test_farm_stay_and_large_resort_proposals_reach_crm(self):
+        for property_type,bedrooms in [('Farm stay',6),('Resort',80)]:
+            d=self.roi();d['form_type']='proposal';d['source_page']='/partner-with-us.html'
+            d['answers'].update(property_type=property_type,bedrooms=bedrooms,contact_method='Email',contact_time='Any time during business hours',furnished='Fully furnished',current_status='Vacant',main_goal='Earn from short-term stays')
+            response=self.guest.post('/api/leads',json=d,headers=self.h)
+            self.assertEqual(response.status_code,200,response.text)
+        leads=self.client.get('/admin/api/leads').json['leads']
+        self.assertEqual({l['data']['answers']['property_type'] for l in leads},{'Farm stay','Resort'})
+        self.assertIn('80',{l['data']['answers']['bedrooms'] for l in leads})
+
     def test_invalid_proposal_values_do_not_create_leads(self):
-        for field,value in [('bedrooms','31'),('bedrooms','3.5'),('land_cents','NaN'),('amenities',{'pool':True}),('amenities',['unknown'])]:
+        for field,value in [('bedrooms','501'),('bedrooms','3.5'),('land_cents','NaN'),('amenities',{'pool':True}),('amenities',['unknown'])]:
             d=self.roi();d['form_type']='proposal';d['answers'].update(property_type='Villa',contact_method='Email',contact_time='Any time during business hours',furnished='Fully furnished',current_status='Vacant',main_goal='Earn from short-term stays');d['answers'][field]=value
             self.assertEqual(self.guest.post('/api/leads',json=d,headers=self.h).status_code,400)
         self.assertEqual(self.client.get('/admin/api/leads').json['leads'],[])

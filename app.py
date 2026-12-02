@@ -44,9 +44,9 @@ app.config.update(SECRET_KEY=os.environ.get('SECRET_KEY') or secret_path.read_te
                   PERMANENT_SESSION_LIFETIME=timedelta(hours=8))
 Image.MAX_IMAGE_PIXELS = 40_000_000
 DEFAULT_SETTINGS = dict(site_name='Britsmaid', site_url='', hero_title='Exceptional homes.', hero_emphasis='Expertly cared for.',
-    hero_intro='Guest enquiries, housekeeping and property care across Kerala, with live owner updates through the Britsmaid app. One team to look after the details.',
+    hero_intro='End-to-end hosting and property care across Kerala, from apartments and villas to farm stays and resorts. Trained teams on the ground. Live income, bookings and payout reporting in your owner app.',
     hero_image='/assets/villa-exterior.jpg', whatsapp='919747083777', email='contact@britsmaid.in', phone='+91 97470 83777',
-    home_seo_title='Property Management Kerala and Private Villas | Britsmaid', home_seo_description='Property management, Airbnb hosting and short-term rental management across Kerala. Explore our homes and follow your property, bookings and payouts in the Britsmaid app.')
+    home_seo_title='Property & Holiday Home Management Kerala | Britsmaid', home_seo_description='End-to-end property management in Kerala for apartments, villas, houses, farm stays and resorts. Cleaning, linen, pool care and live owner reporting.')
 
 def now():
     return datetime.now(timezone.utc).isoformat(timespec='seconds')
@@ -71,6 +71,9 @@ def settings():
             'home_seo_description':'Discover private villas in Aluva and Kumbalangi, Kochi. Thoughtful stays and complete property management in Kerala with Britsmaid.'}
     previous={'hero_intro':'Guest enquiries, housekeeping, property care and clear owner reporting for villas and holiday homes in Kerala. One team to look after the details.','home_seo_description':'Property management, Airbnb hosting support and short-term rental management in Kerala. Explore Britsmaid villas in Kochi or request a tailored owner proposal.'}
     for key,value in previous.items():
+        if result.get(key)==value:result[key]=DEFAULT_SETTINGS[key]
+    management_previous={'hero_intro':'Guest enquiries, housekeeping and property care across Kerala, with live owner updates through the Britsmaid app. One team to look after the details.','home_seo_description':'Property management, Airbnb hosting and short-term rental management across Kerala. Explore our homes and follow your property, bookings and payouts in the Britsmaid app.','home_seo_title':'Property Management Kerala and Private Villas | Britsmaid'}
+    for key,value in management_previous.items():
         if result.get(key)==value:result[key]=DEFAULT_SETTINGS[key]
     for key,value in legacy.items():
         if result.get(key)==value:result[key]=DEFAULT_SETTINGS[key]
@@ -448,6 +451,8 @@ def render_public(name):
             schema['@graph'].append(breadcrumbs(base,[('Home','/'),(page['service_name'],'/'+name)]))
         return contacts(root_paths(seo_document(source,page['title'],page['description'],canonical,base+'/assets/interior.jpg' if base else '',schema)),s)
     source=(ROOT/'pages'/name).read_text(encoding='utf-8')
+    if name=='partner-with-us.html':
+        source=source.replace('<section id="enquiry">',render_template('owner-platform.html')+'<section id="enquiry">',1)
     public_reviews=reviews_for()
     for p in props:p['review_summary']=rating_summary([r for r in public_reviews if r['property_id']==p['id']])
     cards=render_template('cards.html',properties=props)
