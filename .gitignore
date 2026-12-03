@@ -1,6 +1,7 @@
 .venv/
 .publish-repo/
 .local-deps/
+.release-deps/
 .data/
 __pycache__/
 *.pyc

@@ -1,0 +1,68 @@
+BRITSMAID — PRE-DEPLOYMENT REVIEW
+3 December 2026. Local source review and isolated testing; NOT a security certification.
+
+STATUS
+Application preparation is complete for owner review. No Render service, paid resource, domain record, live admin account or GA4 account was created. No deployment approval has been assumed. The current GitHub Pages site remains separate from the real backend.
+
+BACKEND STRUCTURE
+app.py: Flask routes, Waitress server, authentication, CMS, image library, site settings and SEO.
+crm.py: owner enquiries, tailored proposals, validation, consent records, stage/notes/follow-up history.
+operations.py: guest feedback moderation, booking requests, manual confirmations and payments, conflict checks, iCal imports/exports, worker.
+guest_ids.py: encrypted ID images and authorised review/deletion.
+backup.py: consistent SQLite snapshot, uploaded photos, encrypted backup/restore verification, daily retention.
+SQLite tables separate properties, reviews, media, leads/events, bookings/events, feeds/blocks, idempotent public receipts, encrypted documents, settings and audit records. Writes use parameterised SQL; booking/CRM operations use transactions and version checks. Photos are files on persistent storage, not large image blobs in public property rows. Private guest ID blobs are encrypted in SQLite.
+This is suitable as a small, single-instance website backend. It is not a shared mobile-app backend yet and is not configured for multiple replicated web servers. The separately hosted app needs an API/data-model integration before synchronisation is possible.
+
+CHANGES / CONTROLS CHECKED
+- Login password hashing, generic login failures and equivalent hash work for unknown accounts.
+- IP-based failed-login throttling; CSRF tokens and same-origin checks on admin mutations and public submissions.
+- Strict JSON shape checks for admin API mutations; bounded login body, multipart count/field memory and image size/pixel limits.
+- Session HttpOnly and SameSite=Lax; Secure in production, eight-hour admin lifetime, session clearing at login/logout/password change and invalidation after password changes.
+- Production startup rejects missing/short session secrets, missing guest-ID/backup keys and invalid initial owner email/password setup. Recovery keys are never published.
+- Production host allowlist includes approved company domains and Render's injected service hostname.
+- Nonce-based script Content Security Policy replaces unsafe-inline scripts. Same-origin fonts; no framing; nosniff; restricted camera/microphone/geolocation; HSTS in production. Inline styles remain allowed because the current templates use them.
+- Render/Waitress proxy-header handling is explicitly configured for a single trusted ingress hop. Enable it ONLY behind Render's ingress, then verify real HTTPS-origin submissions in staging.
+- Admin/API/private calendar responses are not cacheable. Admin and API routes remain noindex.
+- CMS draft/publish/archive, publication consent for reviews, property review scoping, XSS escaping, URL/photo validation and stale-edit rejection tested.
+- Photos restricted to JPEG/PNG/WebP, re-encoded without EXIF, bounded dimensions. Guest IDs never use the public photo route.
+- Public enquiries validate contact, dates, capacity and consent; retries are idempotent; duplicates and booking conflicts are checked. A request is not a confirmed or paid booking.
+- Public submission rate limits and honeypot are present. They do not replace platform DDoS protection or monitoring.
+- iCal import restricts trusted HTTPS providers/public addresses and disallows redirects, private-network targets and oversized feeds. Real provider behavior still requires staging verification. iCal is periodic, not instant inventory synchronisation.
+- Guest ID encryption/access control, minor/guardian validation, atomic rejection, retention purging and omission from public data tested.
+
+COOKIES AND ANALYTICS
+Essential storage supports sessions, form security, calculator handoff and privacy choices. Optional GA4 uses basic consent behavior: no Google script/request is initiated by this integration before analytics consent. Essential only works without analytics. Cookie settings are available again in the footer. Consent lasts 180 days and a Measurement ID change triggers a new choice. Withdrawal disables tracking, removes accessible GA cookies and reloads the page without the Google tag.
+GA4 is prepared but OFF for the actual business site: the owner has not created a Measurement ID yet. It is editable in the protected Website & SEO page. No admin/API/guest-document page loads this integration.
+Only controlled page views and contact-channel categories are sent. Query strings, URL fragments, form answers, contact details, private IDs and payment data are not included by this code. Google Signals and ad personalisation are disabled. Enhanced Measurement and other automatic collection MUST also be disabled in the Google property as documented in the launch checklist. Real Google receipt has not been tested without a valid company-owned ID.
+Browser review used a synthetic Measurement ID with Essential only selected: no Google tag was loaded. Consent-grant/revoke paths were tested using a local DOM harness, without sending test analytics to Google.
+
+DEPENDENCY REVIEW
+pip-audit initially reported known advisories affecting Pillow 12.3.0, which the old version range permitted. The official Pillow 13.0.0 release addresses those issues. The permitted range was raised and the audited resolution was pinned in requirements.lock.txt. Docker now installs the lockfile. The updated dependency scan reported no known vulnerabilities at review time. That result is a point-in-time advisory check, not proof that dependencies have no undiscovered vulnerabilities.
+Official release: https://pillow.readthedocs.io/en/stable/releasenotes/13.0.0.html
+The local release dependency set is isolated in .release-deps and excluded from Git/Docker. The original running server locked part of the older dependency folder during an attempted update; the separate audited release environment is used for new starts and tests instead.
+
+BACKUPS
+The old admin JSON export is CONTENT ONLY. It does not contain a complete CRM/booking database or uploaded photo files.
+The new full backup uses SQLite's online backup API and streaming authenticated AES-256-GCM encryption. Restore was tested with a synthetic database/photo; modified ciphertext was rejected and no decrypted output was left behind. Keys are excluded from the archive. Daily backups retain seven copies locally while the worker is running.
+Cloudflare R2 is recommended for off-site copies using a separate private website-backup bucket and bucket-scoped credentials. No R2 access has been changed and automatic upload, lifecycle retention and off-site restore are not configured/tested. Backups on the same Render disk alone are insufficient for disaster recovery. Failures are logged; external failure alerts still need configuration.
+
+TESTING
+Result: 39 Python backend/export/security tests and 16 JavaScript client/consent tests passed (55 checks). The audited dependency resolution had zero known advisories at review time.
+Automated tests cover CMS/publication, CRM capture and pipeline, consent and validation, encrypted guest IDs, booking conflicts and retries, moderated ratings, iCal parsing/URL restrictions, public SEO/export boundaries, production security configuration, nonce headers, strict JSON/GA ID validation, backup authentication/restore, booking-client failure recovery and consent behavior.
+Local browser checks: mobile consent banner/settings, Essential only persistence, absence of a Google tag before/after denial, protected admin login, CMS/CRM loading, Analytics setting validation and sign-out. No real enquiry or business records were submitted or changed.
+
+REMAINING BEFORE PUBLIC LAUNCH
+1. Owner approval of hosting charges and deployment; create real secrets directly in Render and keep secure recovery copies.
+2. Render staging: Linux container build, HTTPS/proxy/cookie behavior, persistent disk across restart, actual media uploads and saved CRM/booking records. Docker is unavailable locally, so the Linux image has not been built on this PC.
+3. Configure private off-site R2 copies, retention and monitoring; perform a staging restore from that off-site copy.
+4. Create company-owned GA4 account, apply privacy settings, supply G- ID and verify Realtime/consent/network behavior with the real tag.
+5. Confirm whether existing local CRM/bookings are to be migrated. Never publish .data through GitHub.
+6. Set up sender/provider if automatic new-enquiry email alerts are required. They are not implemented/configured by this release. Dashboard follow-up reminders are not email/push reminders.
+7. The application has one owner-level account, no built-in MFA, and no staff role separation. Enable MFA on provider accounts. If staff will access guest IDs, decide whether to add app-level MFA/SSO and roles before granting them access. Do not share the owner password.
+8. Owner review of privacy, retention and booking terms for actual operations. Code tests are not legal-compliance certification.
+9. Authorised DNS cutover, email-record preservation, certificate verification, Search Console and sitemap checks.
+
+SCOPE LIMITS
+No independent penetration test, formal OWASP/ISO certification, live Render security scan, Linux container test, actual OTA import, SMTP delivery or app synchronisation was performed. Passing local tests does not establish compliance with every security standard or guarantee security. Production monitoring, patches, recovery drills and account security remain ongoing responsibilities.
+
+See RENDER-LAUNCH-CHECKLIST.txt for exact setup and account-owned handover steps.

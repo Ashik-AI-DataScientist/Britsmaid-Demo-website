@@ -12,6 +12,7 @@ import sqlite3
 import threading
 import time
 import uuid
+from pathlib import Path
 from datetime import date, datetime, timedelta, timezone
 from urllib.parse import urlparse
 from urllib.request import Request, build_opener, HTTPRedirectHandler
@@ -386,6 +387,11 @@ def start_calendar_worker(app):
                 with app.app_context():
                     extension=app.extensions['britsmaid_operations']
                     app.extensions['britsmaid_guest_ids']['purge']()
+                    from backup import daily_backup
+                    try:
+                        daily_backup(os.environ.get('BRITSMAID_DATA_DIR',str(Path(__file__).resolve().parent/'.data')),os.environ.get('BRITSMAID_BACKUP_KEY',''))
+                    except Exception:
+                        app.logger.error('Encrypted daily backup failed. Check disk capacity and backup configuration.')
                     ids=[r['id'] for r in extension['db']().execute('SELECT id FROM calendar_feeds WHERE enabled=1')]
                     for identifier in ids:
                         if _sync_lock.acquire(blocking=False):

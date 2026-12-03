@@ -5,6 +5,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 if (ROOT / '.local-deps').exists():
     sys.path.insert(0, str(ROOT / '.local-deps'))
+if (ROOT / '.release-deps').exists():
+    sys.path.insert(0, str(ROOT / '.release-deps'))
 import argparse
 import functools
 import hashlib
@@ -33,6 +35,18 @@ DATA = Path(os.environ.get('BRITSMAID_DATA_DIR', ROOT / '.data')).resolve()
 DATA.mkdir(parents=True, exist_ok=True)
 (DATA / 'uploads').mkdir(exist_ok=True)
 PRODUCTION = os.environ.get('BRITSMAID_ENV') == 'production'
+if PRODUCTION and os.name!='nt':
+    os.umask(0o077)
+    os.chmod(DATA,0o700)
+if PRODUCTION and len(os.environ.get('SECRET_KEY','')) < 32:
+    raise RuntimeError('Production requires a separate SECRET_KEY of at least 32 characters.')
+if PRODUCTION and not os.environ.get('BRITSMAID_ID_ENCRYPTION_KEY'):
+    raise RuntimeError('Production requires BRITSMAID_ID_ENCRYPTION_KEY; keep a separate secure copy.')
+if PRODUCTION and not os.environ.get('BRITSMAID_BACKUP_KEY'):
+    raise RuntimeError('Production requires a separate BRITSMAID_BACKUP_KEY and an off-site backup copy.')
+if PRODUCTION:
+    from backup import key_bytes
+    key_bytes(os.environ['BRITSMAID_BACKUP_KEY'])
 secret_path = DATA / 'session-secret'
 if not secret_path.exists():
     secret_path.write_text(secrets.token_hex(48), encoding='utf-8')
@@ -42,11 +56,16 @@ if os.environ.get('BRITSMAID_TRUST_PROXY')=='1':
 app.config.update(SECRET_KEY=os.environ.get('SECRET_KEY') or secret_path.read_text().strip(), MAX_CONTENT_LENGTH=24*1024*1024,
                   SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax', SESSION_COOKIE_SECURE=PRODUCTION,
                   PERMANENT_SESSION_LIFETIME=timedelta(hours=8))
-Image.MAX_IMAGE_PIXELS = 40_000_000
+app.config.update(MAX_FORM_MEMORY_SIZE=40000, MAX_FORM_PARTS=80)
+if PRODUCTION:
+    app.config['TRUSTED_HOSTS'] = [x.strip() for x in os.environ.get('BRITSMAID_ALLOWED_HOSTS','britsmaid.in,www.britsmaid.in').split(',') if x.strip()]
+    if os.environ.get('RENDER_EXTERNAL_HOSTNAME'): app.config['TRUSTED_HOSTS'].append(os.environ['RENDER_EXTERNAL_HOSTNAME'])
+Image.MAX_IMAGE_PIXELS = 10_000_000
+LOGIN_DUMMY_HASH=generate_password_hash(secrets.token_urlsafe(32))
 DEFAULT_SETTINGS = dict(site_name='Britsmaid', site_url='', hero_title='Exceptional homes.', hero_emphasis='Expertly cared for.',
     hero_intro='End-to-end hosting and property care across Kerala, from apartments and villas to farm stays and resorts. Trained teams on the ground. Live income, bookings and payout reporting in your owner app.',
     hero_image='/assets/villa-exterior.jpg', whatsapp='919747083777', email='contact@britsmaid.in', phone='+91 97470 83777',
-    home_seo_title='Property & Holiday Home Management Kerala | Britsmaid', home_seo_description='End-to-end property management in Kerala for apartments, villas, houses, farm stays and resorts. Cleaning, linen, pool care and live owner reporting.')
+    home_seo_title='Property & Holiday Home Management Kerala | Britsmaid', home_seo_description='End-to-end property management in Kerala for apartments, villas, houses, farm stays and resorts. Cleaning, linen, pool care and live owner reporting.',ga_measurement_id='')
 
 def now():
     return datetime.now(timezone.utc).isoformat(timespec='seconds')
@@ -94,7 +113,7 @@ def initialise():
         if not db().execute('SELECT 1 FROM admins').fetchone():
             email = os.environ.get('ADMIN_EMAIL', 'owner@britsmaid.local')
             password = os.environ.get('ADMIN_PASSWORD')
-            if PRODUCTION and (not password or len(password) < 12):
+            if PRODUCTION and (not password or len(password) < 12 or not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+',email)):
                 raise RuntimeError('Set ADMIN_EMAIL and ADMIN_PASSWORD (12+ characters) before first production start.')
             if not password:
                 password = secrets.token_urlsafe(18)
@@ -113,6 +132,9 @@ def csrf():
 
 @app.before_request
 def protect_mutations():
+    g.csp_nonce=secrets.token_urlsafe(24)
+    if request.path=='/admin/login' and request.method=='POST' and (request.content_length or 0)>4096:
+        abort(413)
     if request.path.startswith('/admin') and request.method not in ('GET','HEAD','OPTIONS'):
         token = request.headers.get('X-CSRF-Token') or request.form.get('csrf')
         if not token or not secrets.compare_digest(token, session.get('csrf','')):
@@ -120,14 +142,27 @@ def protect_mutations():
         origin = request.headers.get('Origin')
         if origin and origin != request.host_url.rstrip('/'):
             abort(403)
+        if request.path.startswith('/admin/api/') and request.is_json and not isinstance(request.get_json(silent=True),dict):
+            abort(400)
 
 @app.after_request
 def headers(response):
+    nonce=getattr(g,'csp_nonce',secrets.token_urlsafe(24))
+    if response.content_type.startswith('text/html'):
+        source=response.get_data(as_text=True)
+        source=re.sub(r'<script\b(?![^>]*\bnonce=)', '<script nonce="'+nonce+'"', source, flags=re.I)
+        response.set_data(source)
     response.headers['X-Content-Type-Options']='nosniff'
     response.headers['Referrer-Policy']='strict-origin-when-cross-origin'
     response.headers['X-Frame-Options']='SAMEORIGIN'
     response.headers['Permissions-Policy']='camera=(), microphone=(), geolocation=()'
-    response.headers['Content-Security-Policy']="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src https://script.google.com https://*.googleusercontent.com; base-uri 'self'; form-action 'self'; object-src 'none'"
+    public=not request.path.startswith(('/admin','/api/','/calendar/'))
+    analytics=" https://www.googletagmanager.com" if public else ''
+    collection=" https://www.google-analytics.com https://region1.google-analytics.com" if public else ''
+    response.headers['Content-Security-Policy']=("default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self' 'nonce-"+nonce+"'"+analytics+"; connect-src 'self'"+collection+"; frame-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'")
+    response.headers['X-Frame-Options']='DENY'
+    if PRODUCTION: response.headers['Strict-Transport-Security']='max-age=31536000'
+    if request.path.startswith(('/api/','/calendar/')): response.headers['Cache-Control']='no-store, private'
     if request.path.startswith('/admin'):
         response.headers['Cache-Control']='no-store'
         response.headers['X-Robots-Tag']='noindex, nofollow'
@@ -227,11 +262,13 @@ def login_page():
 @app.post('/admin/login')
 def login():
     address=request.remote_addr or 'unknown'; stamp=time.time()
+    db().execute('DELETE FROM login_attempts WHERE started<?',(stamp-86400,))
     row=db().execute('SELECT * FROM login_attempts WHERE address=?',(address,)).fetchone()
     if row and row['attempts']>=8 and stamp-row['started']<900:
         return render_template('login.html',csrf=csrf(),error='Too many attempts. Try again in 15 minutes.'),429
     user=db().execute('SELECT * FROM admins WHERE email=?',(request.form.get('email','').strip().lower(),)).fetchone()
-    if not user or not check_password_hash(user['password'],request.form.get('password','')):
+    matched=check_password_hash(user['password'] if user else LOGIN_DUMMY_HASH,request.form.get('password',''))
+    if not user or not matched:
         attempts=row['attempts']+1 if row and stamp-row['started']<900 else 1
         started=row['started'] if attempts>1 else stamp
         db().execute('INSERT OR REPLACE INTO login_attempts VALUES(?,?,?)',(address,attempts,started));db().commit()
@@ -303,6 +340,7 @@ def save_settings():
     d=request.get_json(silent=True) or {};s={k:text(d.get(k,str(v)),1800) for k,v in DEFAULT_SETTINGS.items()}
     if not re.fullmatch(r'\d{7,15}',s['whatsapp']): raise ValueError('WhatsApp must contain 7–15 digits including country code.')
     if not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+',s['email']): raise ValueError('Enter a valid email.')
+    if s['ga_measurement_id'] and not re.fullmatch(r'G-[A-Z0-9]{6,20}',s['ga_measurement_id']): raise ValueError('Enter a valid GA4 Measurement ID beginning G-, or leave it blank.')
     if not all(s[k] for k in ['hero_title','hero_emphasis','hero_intro','phone','site_name']): raise ValueError('Complete the required website fields.')
     if len(s['home_seo_title'])>70 or len(s['home_seo_description'])>180: raise ValueError('SEO title: up to 70 characters. Description: up to 180.')
     if s['site_url']:
@@ -332,7 +370,7 @@ def upload():
     try:
         with Image.open(photo.stream) as source:
             if source.format not in ('JPEG','PNG','WEBP'): raise ValueError('Upload a JPEG, PNG or WebP photo.')
-            if source.width*source.height>40_000_000: raise ValueError('Choose a photograph under 40 megapixels.')
+            if source.width*source.height>10_000_000: raise ValueError('Choose a photograph under 10 megapixels.')
             if getattr(source,'is_animated',False): raise ValueError('Use a still property photograph.')
             image=ImageOps.exif_transpose(source).convert('RGB');image.thumbnail((2000,1600))
             identifier=secrets.token_hex(16);target=DATA/'uploads'/f'{identifier}.webp'
@@ -418,6 +456,9 @@ def contacts(source,s):
     source=source.replace('</head>','<link rel="stylesheet" href="/assets/fonts/fonts.css"><link rel="stylesheet" href="/assets/professional.css"></head>')
     feedback_link='<a href="/feedback">Leave feedback</a>'
     source=source.replace('>Cookies</a>','>Cookies</a> &middot; '+feedback_link)
+    ga_id=s.get('ga_measurement_id','')
+    if not re.fullmatch(r'G-[A-Z0-9]{6,20}',ga_id):ga_id=''
+    source=source.replace('</head>','<meta name="britsmaid-analytics-id" content="'+ga_id+'"></head>')
     source=source.replace('</body>','<script src="/assets/privacy.js"></script></body>')
     source=source.replace('</head>','<link rel="stylesheet" href="/assets/privacy.css"></head>')
     source=source.replace('<script src="/assets/guest.js">','<script src="/assets/guest-registration.js"></script><script src="/assets/guest.js">')
@@ -538,7 +579,11 @@ install_guest_ids(app,db,admin_required,text,now,record,DATA)
 
 if __name__=='__main__':
     from waitress import serve
-    print('Britsmaid local preview: http://127.0.0.1:8000 | Admin: /admin',flush=True)
-    if (DATA/'local-login.txt').exists(): print('Local login details are in .data/local-login.txt (never publish this file).',flush=True)
+    print('Britsmaid production service starting.' if PRODUCTION else 'Britsmaid local preview: http://127.0.0.1:8000 | Admin: /admin',flush=True)
+    if not PRODUCTION and (DATA/'local-login.txt').exists(): print('Local login details are in .data/local-login.txt (never publish this file).',flush=True)
     start_calendar_worker(app)
-    serve(app,host=os.environ.get('HOST','127.0.0.1'),port=int(os.environ.get('PORT','8000')))
+    proxy_options={}
+    if os.environ.get('BRITSMAID_TRUST_PROXY')=='1':
+        proxy_options=dict(trusted_proxy='*',trusted_proxy_count=1,trusted_proxy_headers={'x-forwarded-for','x-forwarded-proto'})
+    serve(app,host=os.environ.get('HOST','127.0.0.1'),port=int(os.environ.get('PORT','8000')),
+          max_request_body_size=24*1024*1024,max_request_header_size=16384,expose_tracebacks=False,**proxy_options)

@@ -53,7 +53,7 @@ def install(app,db,admin_required,text,now,record,data_dir):
             if len(raw_bytes)>2*1024*1024:raise ValueError('Each ID image must be 2 MB or smaller.')
             try:
                 image=Image.open(io.BytesIO(raw_bytes))
-                if image.format not in ('JPEG','PNG','WEBP') or image.width*image.height>20_000_000:raise ValueError('Use a JPEG, PNG or WebP ID image under 20 megapixels.')
+                if image.format not in ('JPEG','PNG','WEBP') or image.width*image.height>10_000_000:raise ValueError('Use a JPEG, PNG or WebP ID image under 10 megapixels.')
                 image=ImageOps.exif_transpose(image).convert('RGB');image.thumbnail((2000,2000));out=io.BytesIO();image.save(out,format='JPEG',quality=90)
             except (UnidentifiedImageError,OSError,Image.DecompressionBombError):raise ValueError('Upload a valid JPEG, PNG or WebP ID image.')
             identifier=secrets.token_hex(20);guest['document_id']=identifier;documents.append((identifier,i,cipher.encrypt(out.getvalue())));guests.append(guest)

@@ -16,7 +16,7 @@ if ($taskSystemPython -and $taskSystemPython.Source -notmatch '\\Microsoft\\Wind
 foreach ($taskPython in ($taskCandidates | Select-Object -Unique)) {
     if (-not (Test-Path -LiteralPath $taskPython)) { continue }
     try {
-        & $taskPython -c "import sys; sys.path.insert(0, '.local-deps'); import flask, waitress, PIL, icalendar, recurring_ical_events, cryptography" 2>$null
+        & $taskPython -c "import sys; sys.path[:0] = ['.release-deps', '.local-deps']; import flask, waitress, PIL, icalendar, recurring_ical_events, cryptography" 2>$null
     } catch { continue }
     if ($LASTEXITCODE -ne 0) { continue }
     Write-Host 'Website: http://127.0.0.1:8000/  |  Admin: http://127.0.0.1:8000/admin'

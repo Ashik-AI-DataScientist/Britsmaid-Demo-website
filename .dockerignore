@@ -2,6 +2,7 @@
 .publish-repo
 .venv
 .local-deps
+.release-deps
 .data
 .env
 __pycache__

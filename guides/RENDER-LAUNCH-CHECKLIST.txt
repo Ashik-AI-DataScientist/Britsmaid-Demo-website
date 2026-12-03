@@ -1,0 +1,85 @@
+BRITSMAID — RENDER LAUNCH CHECKLIST
+Prepared 3 December 2026. No hosting purchase, cloud deployment or DNS change authorised yet.
+
+SYSTEM WE ARE DEPLOYING
+Website, CMS, CRM, guest feedback, bookings and iCal operations run in one Python Flask service served by Waitress. SQLite stores the website's content and operational records. A persistent /data disk stores the database, uploaded property photos and encrypted daily backups. Guest ID images are encrypted inside the database, not public image files. This is a single-service installation, not a horizontally scaled or high-availability database cluster.
+
+Your separate mobile app currently has its own backend/database. Hosting on Render does not link the two. Do not connect the app directly to this SQLite file. A later integration needs authenticated APIs, common property/booking IDs, agreed ownership of each record and conflict handling. Agree the shared data model before importing app records.
+
+1. GOOGLE ANALYTICS — COMPANY-OWNED ACCOUNT
+Open https://analytics.google.com using a Google account owned by Britsmaid.
+Choose Start measuring / Create account, then create a property such as "Britsmaid Website". Select India time zone and INR. Choose Web as the data stream and https://britsmaid.in as the website.
+Disable Enhanced Measurement for this stream: this website sends controlled page_view and contact_click events itself. Automatic form tracking, URL/search tracking and other automatic events must remain off. Keep Google Signals, user-provided data collection, ads personalisation and advertising integrations off. Choose the shortest suitable event-data retention (2 months is the recommended starting setting).
+Copy the Measurement ID beginning G-. In the site's protected admin, Website & SEO > Google Analytics, enter that ID and save. Leave it blank until you are ready: no Google tracking loads without a valid ID AND visitor analytics consent.
+The cookie banner offers Essential only, Allow analytics when configured, and Cookie settings. Optional analytics is off initially. Choices last 180 days. Analytics cookie expiry is configured to 90 days. Footer Cookie preferences permits withdrawal. A change of Measurement ID requires a new choice.
+Confirm in Google Analytics Realtime after consenting. With Essential only selected, the browser must make no Google Analytics/Tag Manager requests. Repeat after withdrawing consent. Real Google ingestion cannot be verified until the company account and valid Measurement ID exist.
+Official setup: https://support.google.com/analytics/answer/9304153
+Consent mode: https://developers.google.com/tag-platform/security/guides/consent
+
+2. PREPARE THE RELEASE IN GITHUB — AFTER REVIEW
+The deployment must use the full source repository, not the docs/ GitHub Pages output. The public GitHub Pages site uses WhatsApp/email handoffs; it is not the hosted backend.
+Review and push the approved source to a deployment branch. Disable automatic deployment initially so a source push does not unexpectedly change production. Keep secrets, .data, .local-deps and .release-deps outside GitHub and outside the Docker build context.
+Local business data is never automatically published. Decide whether to seed the two existing public properties or migrate your local database/photos. If local CRM/bookings must be migrated, use the encrypted full backup and restore process, not the content-only JSON download. Preserve the original guest-ID encryption key if migrating any existing IDs.
+
+3. CREATE RENDER WEB SERVICE — REQUIRES OWNER APPROVAL
+In your own Render Hobby workspace: New > Web Service > connect the source GitHub repository and the approved deployment branch.
+Use Docker runtime, repository root, Dockerfile. The Dockerfile installs requirements.lock.txt. Keep one instance. Choose the smallest suitable paid compute instance and a persistent disk. Review the quoted compute, disk, bandwidth and tax costs before approving charges. Singapore is a sensible first region for Indian visitors if available.
+Health check path: /health. Do not override the Docker start command with gunicorn app:app; app.py starts Waitress and the calendar/backup worker.
+Attach a persistent disk at /data BEFORE the first production start. Start with capacity sufficient for photos plus seven complete backups and temporary backup workspace; monitor it. 5 GB is a starting estimate, not a guarantee. This installation requires persistent storage and cannot safely use ephemeral local files.
+
+REQUIRED ENVIRONMENT VARIABLES (Render dashboard; never commit values)
+BRITSMAID_ENV=production
+BRITSMAID_DATA_DIR=/data
+HOST=0.0.0.0
+PORT=10000
+BRITSMAID_TRUST_PROXY=1
+BRITSMAID_ALLOWED_HOSTS=britsmaid.in,www.britsmaid.in
+BRITSMAID_CALENDAR_WORKER=1
+ADMIN_EMAIL=<company-controlled owner email>
+ADMIN_PASSWORD=<unique password of at least 16 characters>
+SECRET_KEY=<separate random secret, at least 32 characters>
+BRITSMAID_ID_ENCRYPTION_KEY=<URL-safe base64 encoding of 32 random bytes>
+BRITSMAID_BACKUP_KEY=<different URL-safe base64 encoding of 32 random bytes>
+
+RENDER_EXTERNAL_HOSTNAME is supplied by Render and is added to the allowed hosts. Only enable proxy trust behind Render's ingress; it must not be used for an Internet-exposed standalone Waitress process.
+Generate keys in a trusted password manager or locally; keep separate secure recovery copies. Never paste them into chat or GitHub. ADMIN_PASSWORD only bootstraps an empty database. Changing that environment variable later does not change an existing account: use the protected password form. Enable MFA on the Render, GitHub, Google and domain-provider accounts.
+
+4. STAGING VERIFICATION BEFORE DOMAIN CUTOVER
+Test the Render-generated HTTPS address while Website & SEO > Final website address remains blank. This keeps public staging pages noindex. Admin and API routes remain noindex regardless.
+Confirm /health returns ok, admin sign-in works and unauthenticated admin API access fails.
+Use labelled synthetic data only: submit a tailored proposal and verify the actual CRM record, edit stages/notes/follow-up, request a booking, review guest details, test review moderation and upload a property photo. Refresh and restart the service, then confirm records/photos survive.
+Check HTTPS-origin CSRF submissions through Render's proxy, secure cookie flags and security headers. Test iCal import with your actual OTA links only after you authorise those private URLs; verify overlaps and manual confirmations. iCal has polling delays and is not an instant channel manager.
+Verify daily encrypted backup creation and decrypt a downloaded backup privately. Do not infer database recoverability from Render disk snapshots alone.
+SMTP/new-enquiry email alerts are not configured by this release. CRM saves operate independently of email notifications. Configure a company sender/provider separately if notifications are required at launch.
+
+5. OFF-SITE BACKUPS AND RESTORE
+backup.py uses SQLite's online backup API and authenticated AES-256-GCM encryption. It includes the database, CRM, bookings, reviews, moderation history, encrypted guest ID blobs and uploaded property photos. It excludes all encryption keys and session-secret files. The background worker creates a backup every 24 hours while running and retains the latest seven on the persistent disk. Failures are logged; monitor them.
+These seven copies are ON THE SAME DISK. They do not protect against loss of that disk or account. Configure an off-site encrypted copy to a company-owned storage account before relying on production recovery. Choose that destination and monitoring/alert delivery during deployment; neither is configured automatically here.
+Owner already has Cloudflare R2 for the app. Recommended destination: a separate PRIVATE R2 Standard bucket in that same account, dedicated to website backups. Do not enable r2.dev public access or attach a public custom domain. Use a new Object Read & Write token scoped only to that bucket, not the app's token. Keep the backup encryption key outside R2 and outside the backup archive. Start with a 7-day remote retention policy and review the company retention requirements; existing app usage and backup copies share account usage. R2 currently includes 10 GB-month of Standard storage monthly; check combined usage and billing alerts rather than assuming all website usage is free. No R2 bucket, token, lifecycle policy or automated upload has been configured by this work.
+Official pricing: https://developers.cloudflare.com/r2/pricing/
+Bucket-scoped access: https://developers.cloudflare.com/r2/api/tokens/
+Manual backup in the Render shell: python backup.py
+Download the resulting /data/backups/*.bmb privately. Keep the backup key separately. To decrypt on a private machine with the release dependencies installed, set BRITSMAID_BACKUP_KEY securely and run:
+python backup.py --decrypt <backup.bmb> --output <new-private-restore.zip>
+The command authenticates the backup and refuses to overwrite an existing destination. Keep the decrypted ZIP private and delete it after the restore drill.
+Restore only in a stopped/staging service first: unpack the known backup's database/photos into a new private data directory, preserve originals, set the original ID key, and check integrity plus admin/CRM/photo access. Never overwrite a running SQLite database or copy an uncoordinated database/WAL pair. Once verified, plan downtime for the real cutover. Changing the session key signs users out; changing the ID key makes old guest IDs unreadable.
+Retention deletion from the live database does not remove an ID from older backups. Apply the company's retention policy to off-site copies too.
+
+6. CONNECT BRITSMAID.IN — REQUIRES SEPARATE CUTOVER APPROVAL
+Keep the current site and DNS records until staging passes. In Render Settings > Custom Domains, add britsmaid.in. Follow the EXACT A/CNAME records Render displays for the apex and www names. In Hostinger, change only the website records required for those names; preserve all email MX, SPF, DKIM and DMARC records, app subdomains and verification records. Address conflicting AAAA records only for the affected website names as instructed by Render. Do not replace nameservers blindly.
+Verify the domain and HTTPS certificate in Render. Test britsmaid.in and www redirection, forms, admin and WhatsApp/email. Render manages custom-domain TLS certificates.
+After domain verification, set Final website address=https://britsmaid.in in Website & SEO. Check canonical URLs, robots.txt and sitemap.xml. Add the domain to Google Search Console, verify ownership with its supplied DNS TXT record, submit https://britsmaid.in/sitemap.xml, and inspect the homepage and property URLs. Indexing takes time and rankings cannot be guaranteed.
+Official domain steps: https://render.com/docs/custom-domains
+Persistent disks: https://render.com/docs/disks
+
+7. WHAT STILL NEEDS OWNER DECISIONS / LIVE VERIFICATION
+- Company GA4 account and Measurement ID; analytics setup and Realtime check.
+- Hosting charges and permission to create/start the Render service.
+- Production admin credentials and separate recovery keys.
+- Whether real local records are to be migrated.
+- Company-owned off-site backup destination and failure monitoring.
+- Review of privacy, retention and booking terms for the actual business process.
+- Optional admin MFA/SSO or restricted admin access: the application currently has one owner-level account and no built-in MFA or role separation.
+- Render HTTPS, SMTP if required, real OTA feeds and domain/Search Console verification.
+
+No cloud deployment, account purchase or DNS cutover has been performed by this checklist.
