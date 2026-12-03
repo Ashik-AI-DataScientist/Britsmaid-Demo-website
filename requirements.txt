@@ -4,3 +4,4 @@ Pillow>=13.0,<14
 icalendar>=6.3,<8
 recurring-ical-events>=3.6,<4
 cryptography>=46,<51
+boto3>=1.40,<2

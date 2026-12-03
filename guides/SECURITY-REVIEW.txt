@@ -32,7 +32,7 @@ CHANGES / CONTROLS CHECKED
 
 COOKIES AND ANALYTICS
 Essential storage supports sessions, form security, calculator handoff and privacy choices. Optional GA4 uses basic consent behavior: no Google script/request is initiated by this integration before analytics consent. Essential only works without analytics. Cookie settings are available again in the footer. Consent lasts 180 days and a Measurement ID change triggers a new choice. Withdrawal disables tracking, removes accessible GA cookies and reloads the page without the Google tag.
-GA4 is prepared but OFF for the actual business site: the owner has not created a Measurement ID yet. It is editable in the protected Website & SEO page. No admin/API/guest-document page loads this integration.
+GA4 account/property is created under the authorised Google account. Measurement ID G-0XQ1XP3S21 is ready for deployment configuration and editable in the protected Website & SEO page. Enhanced Measurement, Signals, user-provided data, granular location/device collection and ads personalisation are off; two-month retention is saved. No admin/API/guest-document page loads this integration. Live receipt is still unverified.
 Only controlled page views and contact-channel categories are sent. Query strings, URL fragments, form answers, contact details, private IDs and payment data are not included by this code. Google Signals and ad personalisation are disabled. Enhanced Measurement and other automatic collection MUST also be disabled in the Google property as documented in the launch checklist. Real Google receipt has not been tested without a valid company-owned ID.
 Browser review used a synthetic Measurement ID with Essential only selected: no Google tag was loaded. Consent-grant/revoke paths were tested using a local DOM harness, without sending test analytics to Google.
 
@@ -44,10 +44,10 @@ The local release dependency set is isolated in .release-deps and excluded from 
 BACKUPS
 The old admin JSON export is CONTENT ONLY. It does not contain a complete CRM/booking database or uploaded photo files.
 The new full backup uses SQLite's online backup API and streaming authenticated AES-256-GCM encryption. Restore was tested with a synthetic database/photo; modified ciphertext was rejected and no decrypted output was left behind. Keys are excluded from the archive. Daily backups retain seven copies locally while the worker is running.
-Cloudflare R2 is recommended for off-site copies using a separate private website-backup bucket and bucket-scoped credentials. No R2 access has been changed and automatic upload, lifecycle retention and off-site restore are not configured/tested. Backups on the same Render disk alone are insufficient for disaster recovery. Failures are logged; external failure alerts still need configuration.
+Created the separate private britsmaid-website-backups R2 bucket. Existing app buckets and services were not changed. Automatic encrypted upload, verification receipts and retries are implemented and tested against fake storage. Scoped credentials, remote retention configuration and an actual off-site restore drill remain pending. Backups on the same Render disk alone are insufficient for disaster recovery. Failures are logged; external failure alerts still need configuration.
 
 TESTING
-Result: 39 Python backend/export/security tests and 16 JavaScript client/consent tests passed (55 checks). The audited dependency resolution had zero known advisories at review time.
+Result: 42 Python backend/export/security tests and 16 JavaScript client/consent checks passed (58 checks). The updated locked dependency resolution, including the standard R2-compatible boto3 SDK, had zero known advisories at review time.
 Automated tests cover CMS/publication, CRM capture and pipeline, consent and validation, encrypted guest IDs, booking conflicts and retries, moderated ratings, iCal parsing/URL restrictions, public SEO/export boundaries, production security configuration, nonce headers, strict JSON/GA ID validation, backup authentication/restore, booking-client failure recovery and consent behavior.
 Local browser checks: mobile consent banner/settings, Essential only persistence, absence of a Google tag before/after denial, protected admin login, CMS/CRM loading, Analytics setting validation and sign-out. No real enquiry or business records were submitted or changed.
 
@@ -55,8 +55,8 @@ REMAINING BEFORE PUBLIC LAUNCH
 1. Owner approval of hosting charges and deployment; create real secrets directly in Render and keep secure recovery copies.
 2. Render staging: Linux container build, HTTPS/proxy/cookie behavior, persistent disk across restart, actual media uploads and saved CRM/booking records. Docker is unavailable locally, so the Linux image has not been built on this PC.
 3. Configure private off-site R2 copies, retention and monitoring; perform a staging restore from that off-site copy.
-4. Create company-owned GA4 account, apply privacy settings, supply G- ID and verify Realtime/consent/network behavior with the real tag.
-5. Confirm whether existing local CRM/bookings are to be migrated. Never publish .data through GitHub.
+4. Configure the created GA4 Measurement ID and verify Realtime/consent/network behavior with the real tag.
+5. Owner confirmed two real properties with empty CRM/bookings; do not migrate local records. Never publish .data through GitHub.
 6. Set up sender/provider if automatic new-enquiry email alerts are required. They are not implemented/configured by this release. Dashboard follow-up reminders are not email/push reminders.
 7. The application has one owner-level account, no built-in MFA, and no staff role separation. Enable MFA on provider accounts. If staff will access guest IDs, decide whether to add app-level MFA/SSO and roles before granting them access. Do not share the owner password.
 8. Owner review of privacy, retention and booking terms for actual operations. Code tests are not legal-compliance certification.

@@ -4,6 +4,8 @@ Keys are environment-only and deliberately excluded from backup archives.
 """
 from pathlib import Path
 import base64
+import hashlib
+import json
 import os
 from contextlib import closing
 import sqlite3
@@ -82,6 +84,55 @@ def daily_backup(data, key, keep=7):
     # Automatic retention only touches this application's dated backup files.
     for old in sorted(output.glob('britsmaid-*.bmb'),key=lambda p:p.stat().st_mtime)[:-keep]:old.unlink()
     return result
+
+def upload_pending_backups(data, environ=None, client=None):
+    """Copy encrypted files only; retry unacknowledged uploads on every worker tick.
+
+    Credentials are environment-only. A receipt is written only after R2 confirms
+    the object's size and SHA-256 metadata. Remote deletion is a bucket policy.
+    """
+    env=os.environ if environ is None else environ
+    names=('BRITSMAID_R2_ENDPOINT','BRITSMAID_R2_BUCKET','BRITSMAID_R2_ACCESS_KEY_ID','BRITSMAID_R2_SECRET_ACCESS_KEY')
+    values=[env.get(name,'').strip() for name in names]
+    if not any(values):return 0
+    if not all(values):raise ValueError('Complete all four website R2 backup settings.')
+    endpoint,bucket,access,secret=values
+    from urllib.parse import urlparse
+    parsed=urlparse(endpoint)
+    if (parsed.scheme!='https' or not parsed.hostname or
+        not parsed.hostname.endswith('.r2.cloudflarestorage.com') or
+        parsed.username or parsed.password or parsed.port or parsed.path not in ('','/') or parsed.query or parsed.fragment):
+        raise ValueError('Use the HTTPS Cloudflare R2 S3 account endpoint.')
+    if client is None:
+        import boto3
+        from botocore.config import Config
+        client=boto3.client('s3',endpoint_url=endpoint,region_name='auto',
+            aws_access_key_id=access,aws_secret_access_key=secret,
+            config=Config(connect_timeout=10,read_timeout=60,retries={'max_attempts':3,'mode':'standard'}))
+    uploaded=0
+    for source in sorted((Path(data)/'backups').glob('britsmaid-*.bmb')):
+        if source.is_symlink() or not source.is_file():continue
+        with source.open('rb') as stream:
+            if stream.read(len(MAGIC))!=MAGIC:raise ValueError('Refusing to upload an unrecognised backup.')
+            stream.seek(0);digest=hashlib.file_digest(stream,'sha256').hexdigest()
+        size=source.stat().st_size;key='website/'+source.name
+        receipt=source.with_suffix('.r2.json')
+        expected={'bucket':bucket,'endpoint':endpoint,'key':key,'sha256':digest,'size':size}
+        try:
+            if json.loads(receipt.read_text())==expected:continue
+        except (OSError,ValueError):pass
+        client.upload_file(str(source),bucket,key,ExtraArgs={'ContentType':'application/octet-stream','Metadata':{'sha256':digest}})
+        remote=client.head_object(Bucket=bucket,Key=key)
+        if remote.get('ContentLength')!=size or remote.get('Metadata',{}).get('sha256')!=digest:
+            raise RuntimeError('Remote backup confirmation failed; it will be retried.')
+        partial=receipt.with_suffix('.partial')
+        with partial.open('w',encoding='utf-8') as stream:
+            os.chmod(partial,0o600);json.dump(expected,stream)
+        partial.replace(receipt);uploaded+=1
+    # Remove only receipts whose locally retained encrypted backup has expired.
+    for receipt in (Path(data)/'backups').glob('britsmaid-*.r2.json'):
+        if not receipt.with_suffix('').with_suffix('.bmb').exists():receipt.unlink()
+    return uploaded
 
 if __name__=='__main__':
     import argparse

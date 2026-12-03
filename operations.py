@@ -387,11 +387,13 @@ def start_calendar_worker(app):
                 with app.app_context():
                     extension=app.extensions['britsmaid_operations']
                     app.extensions['britsmaid_guest_ids']['purge']()
-                    from backup import daily_backup
+                    from backup import daily_backup, upload_pending_backups
                     try:
-                        daily_backup(os.environ.get('BRITSMAID_DATA_DIR',str(Path(__file__).resolve().parent/'.data')),os.environ.get('BRITSMAID_BACKUP_KEY',''))
+                        backup_data=os.environ.get('BRITSMAID_DATA_DIR',str(Path(__file__).resolve().parent/'.data'))
+                        daily_backup(backup_data,os.environ.get('BRITSMAID_BACKUP_KEY',''))
+                        upload_pending_backups(backup_data)
                     except Exception:
-                        app.logger.error('Encrypted daily backup failed. Check disk capacity and backup configuration.')
+                        app.logger.error('Local or off-site encrypted backup failed. Check backup configuration, capacity and R2 access; pending uploads retry on the next worker cycle.')
                     ids=[r['id'] for r in extension['db']().execute('SELECT id FROM calendar_feeds WHERE enabled=1')]
                     for identifier in ids:
                         if _sync_lock.acquire(blocking=False):

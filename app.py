@@ -65,7 +65,9 @@ LOGIN_DUMMY_HASH=generate_password_hash(secrets.token_urlsafe(32))
 DEFAULT_SETTINGS = dict(site_name='Britsmaid', site_url='', hero_title='Exceptional homes.', hero_emphasis='Expertly cared for.',
     hero_intro='End-to-end hosting and property care across Kerala, from apartments and villas to farm stays and resorts. Trained teams on the ground. Live income, bookings and payout reporting in your owner app.',
     hero_image='/assets/villa-exterior.jpg', whatsapp='919747083777', email='contact@britsmaid.in', phone='+91 97470 83777',
-    home_seo_title='Property & Holiday Home Management Kerala | Britsmaid', home_seo_description='End-to-end property management in Kerala for apartments, villas, houses, farm stays and resorts. Cleaning, linen, pool care and live owner reporting.',ga_measurement_id='')
+    home_seo_title='Property & Holiday Home Management Kerala | Britsmaid', home_seo_description='End-to-end property management in Kerala for apartments, villas, houses, farm stays and resorts. Cleaning, linen, pool care and live owner reporting.',ga_measurement_id=os.environ.get('BRITSMAID_GA_MEASUREMENT_ID','').strip())
+if DEFAULT_SETTINGS['ga_measurement_id'] and not re.fullmatch(r'G-[A-Z0-9]{6,20}',DEFAULT_SETTINGS['ga_measurement_id']):
+    raise RuntimeError('BRITSMAID_GA_MEASUREMENT_ID must be a valid GA4 Measurement ID.')
 
 def now():
     return datetime.now(timezone.utc).isoformat(timespec='seconds')
