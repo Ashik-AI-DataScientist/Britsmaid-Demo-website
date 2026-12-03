@@ -6,6 +6,7 @@ import secrets
 import re
 from datetime import datetime
 from flask import request, jsonify, abort
+from notifications import enqueue
 
 STAGES=('new','contacted','assessment','proposal_sent','negotiation','won','lost')
 AMENITIES={'pool':.20,'gym':.05,'garden':.04,'parking':.02,'ac':.06,'wifi':.03}
@@ -79,7 +80,7 @@ def install(app,db,admin_required,text,now,record,enforce_public,prior,contact):
             conn.execute('INSERT INTO leads(id,kind,data,created_at,updated_at) VALUES(?,?,?,?,?)',(identifier,kind,json.dumps(payload,ensure_ascii=False),stamp,stamp))
             conn.execute('INSERT INTO lead_events(lead_id,actor,action,note,created_at) VALUES(?,?,?,?,?)',(identifier,'website','received','Enquiry saved with consent.',stamp))
             receipt=dict(accepted=True,submission_id=reference,reference=reference,estimate=estimate)
-            conn.execute('INSERT INTO public_requests VALUES(?,?,?,?,?)',(d['request_id'],'lead',digest,json.dumps(receipt),stamp));record('lead received',identifier);conn.commit();return jsonify(receipt)
+            conn.execute('INSERT INTO public_requests VALUES(?,?,?,?,?)',(d['request_id'],'lead',digest,json.dumps(receipt),stamp));enqueue(conn,'lead',identifier,reference);record('lead received',identifier);conn.commit();return jsonify(receipt)
         except Exception:conn.rollback();raise
 
     @app.get('/admin/api/leads')

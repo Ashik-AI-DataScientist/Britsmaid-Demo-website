@@ -31,6 +31,8 @@ class CRMGuestTests(unittest.TestCase):
         lead=self.client.get('/admin/api/leads').json['leads'][0]
         self.assertTrue(lead['id'].startswith('LEAD-'))
         self.assertEqual(lead['data']['enquiry_reference'],response.json['reference'])
+        with cms.app.app_context():
+            self.assertEqual(cms.db().execute('SELECT COUNT(*) FROM notification_outbox WHERE kind=? AND record_id=?',('lead',lead['id'])).fetchone()[0],1)
         update=dict(id=lead['id'],version=lead['version'],stage='proposal_sent',follow_up='2026-12-10T10:00',assigned_to='Test teammate',note='A test follow-up note.')
         self.assertEqual(self.post('/admin/api/leads',update).status_code,200)
         self.assertEqual(self.post('/admin/api/leads',update).status_code,409)
@@ -66,6 +68,8 @@ class CRMGuestTests(unittest.TestCase):
         d=self.booking();response=self.submit_booking(d);self.assertEqual(response.status_code,200,response.text)
         self.assertEqual(self.submit_booking(d).json['reference'],response.json['reference'])
         b=self.client.get('/admin/api/operations').json['bookings'][0];g=b['guest_manifest'][1];url='/admin/api/guest-documents/'+g['document_id']
+        with cms.app.app_context():
+            self.assertEqual(cms.db().execute('SELECT COUNT(*) FROM notification_outbox WHERE kind=? AND record_id=?',('booking',b['id'])).fetchone()[0],1)
         self.assertNotEqual(self.guest.get(url).status_code,200)
         image=self.client.get(url);self.assertEqual(image.status_code,200);self.assertIn('no-store',image.headers['Cache-Control']);self.assertTrue(image.data.startswith(b'\xff\xd8'))
         with cms.app.app_context():

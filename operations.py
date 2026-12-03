@@ -1,5 +1,6 @@
 """Moderated public feedback, manual booking operations, and private OTA calendars."""
 from review_ratings import rating_value
+from notifications import enqueue
 import hashlib
 import io
 import ipaddress
@@ -212,7 +213,7 @@ def install(app,db,admin_required,settings,properties,text,now,record,csrf,shell
             review.pop('email',None)
             conn.execute('INSERT INTO reviews VALUES(?,?,?,?)',(identifier,property_id,json.dumps(review,ensure_ascii=False),now()))
             receipt={'accepted':True,'reference':'FB-'+identifier[:10]}
-            conn.execute('INSERT INTO public_requests VALUES(?,?,?,?,?)',(d['request_id'],'feedback',digest,json.dumps(receipt),now()));record('visitor feedback received',identifier);conn.commit()
+            conn.execute('INSERT INTO public_requests VALUES(?,?,?,?,?)',(d['request_id'],'feedback',digest,json.dumps(receipt),now()));enqueue(conn,'feedback',identifier,receipt['reference']);record('visitor feedback received',identifier);conn.commit()
             return jsonify(receipt)
         except Exception:conn.rollback();raise
 
@@ -253,7 +254,7 @@ def install(app,db,admin_required,settings,properties,text,now,record,csrf,shell
             app.extensions['britsmaid_guest_ids']['save'](identifier,documents,end.isoformat())
             conn.execute('INSERT INTO booking_events(booking_id,actor,action,data,created_at) VALUES(?,?,?,?,?)',(identifier,'website','requested',json.dumps({'status':'requested'}),now()))
             receipt={'accepted':True,'reference':identifier,'status':'requested'}
-            conn.execute('INSERT INTO public_requests VALUES(?,?,?,?,?)',(d['request_id'],'booking',digest,json.dumps(receipt),now()));record('booking requested',identifier);conn.commit();return jsonify(receipt)
+            conn.execute('INSERT INTO public_requests VALUES(?,?,?,?,?)',(d['request_id'],'booking',digest,json.dumps(receipt),now()));enqueue(conn,'booking',identifier,identifier);record('booking requested',identifier);conn.commit();return jsonify(receipt)
         except Exception:conn.rollback();raise
 
     @app.get('/api/availability/<identifier>')

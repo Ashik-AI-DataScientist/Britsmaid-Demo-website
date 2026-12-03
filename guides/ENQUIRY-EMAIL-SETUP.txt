@@ -1,0 +1,23 @@
+BRITSMAID WEBSITE — AUTOMATIC ENQUIRY EMAILS
+
+The notification outbox saves one event in the same database transaction as a property enquiry, booking request or feedback submission. A worker checks every 15 seconds. Saving an enquiry does not wait for SMTP, and mail failures do not lose the CRM/booking record.
+Failed delivery retries with increasing delays up to one hour. Successful events are not sent again during normal retries. Stable Message-ID values help mail clients identify retries, but an SMTP disconnect after acceptance or process crash can still cause duplicate emails: this is an at-least-once delivery design, not an exactly-once guarantee.
+Notifications contain the enquiry type, reference and protected admin link. Full form answers, guest IDs and private documents stay in the admin panel.
+Only the website's Render service needs these settings. Do not modify app-service variables or company MX/SPF/DKIM records.
+
+REQUIRED WEBSITE RENDER VARIABLES
+BRITSMAID_SMTP_HOST=<exact outgoing SMTP host shown in the Zoho mailbox's server settings>
+BRITSMAID_SMTP_PORT=465
+BRITSMAID_SMTP_USER=contact@britsmaid.in
+BRITSMAID_SMTP_PASSWORD=<dedicated application-specific password entered privately>
+BRITSMAID_SMTP_FROM=contact@britsmaid.in
+BRITSMAID_NOTIFY_TO=contact@britsmaid.in
+
+Port 465 uses certificate-validated implicit TLS. Port 587, if selected instead, requires STARTTLS before login. Insecure port 25 is rejected. Use the actual Zoho account's server configuration; region and account type affect the hostname. An app-specific password can be required with Zoho two-factor authentication. Do not paste credentials into chat, source files or GitHub.
+Without a complete SMTP configuration, email delivery remains off and queued events are preserved. Set credentials and restart/deploy only the website service to enable delivery.
+The protected /admin/api/notifications endpoint reports configured, pending, sent and failed counts without exposing credentials or message content. Failures log only the exception class. Monitor pending/failed counts; investigate provider authentication, limits and delivery/spam results.
+Zoho's existing account sending limits apply. No new paid email plan or transactional-email subscription has been purchased.
+After configuration, submit a labelled test enquiry, confirm SMTP acceptance and check the actual inbox/spam folder. Remove only the synthetic test record after verification. Website SMTP permission does not grant this code inbox-reading access.
+
+Official Zoho settings: https://www.zoho.com/mail/help/zoho-smtp.html
+Render paid-service SMTP support: https://render.com/articles/can-i-send-email-over-smtp-from-render

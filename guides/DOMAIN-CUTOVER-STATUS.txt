@@ -35,8 +35,15 @@ Recovery email still appeared unset on a fresh account-profile check. Owner is c
 Do not publish backup codes, passwords, account recovery details or DNS export files to GitHub.
 
 REMAINING
-- Complete/verify independent Hostinger recovery email.
+- Owner subsequently confirmed completing recovery-email verification.
 - Confirm previous agency has no company-mailbox or Zoho-admin access.
-- Google Search Console ownership verification and sitemap submission are not yet completed. A crawlable sitemap alone does not guarantee indexing or rankings.
+- Search Console URL-prefix property https://britsmaid.in/ is verified under the owner's Google account. Google's TXT verification record was added without replacing any mail record. Sitemap status is Success with 9 discovered pages. Google's live homepage test passed and homepage indexing was requested. Users/permissions lists only the owner's account and unused ownership tokens is 0. Search indexing and rankings are not immediate or guaranteed.
 - Automatic enquiry email alerts and real OTA iCal feeds still require configuration, as previously documented.
 - Payment provider and website/app synchronisation remain deferred.
+
+LOADING DIAGNOSIS
+The apex https://britsmaid.in loaded successfully in the browser and passed the normal public HTTPS health check after cutover. Public DNS was correct for apex and www. This PC's resolver still failed to resolve www during one check, consistent with stale resolver routing after the old 4-hour www TTL. The website itself was running; use the apex address while remaining caches refresh.
+Final-domain proposal submission was verified in CRM with retained answers and source. The labelled test lead and its retry receipt were removed after verification; real enquiries were not modified.
+
+EMAIL ALERT IMPLEMENTATION UPDATE
+Durable transactional notification outbox and background SMTP worker are implemented, with TLS, retry backoff, short leases and no form answers/private IDs in notification emails. See ENQUIRY-EMAIL-SETUP.txt. SMTP credentials and a real inbox delivery test are still pending. No new email subscription was purchased.

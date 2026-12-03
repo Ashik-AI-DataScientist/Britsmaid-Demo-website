@@ -574,6 +574,8 @@ def health():
     db().execute('SELECT 1');return jsonify(ok=True)
 
 initialise()
+from notifications import install as install_notifications, start_worker as start_notification_worker
+install_notifications(app,db,admin_required,settings)
 from operations import install, start_calendar_worker
 install(app, db, admin_required, settings, property_rows, text, now, record, csrf, shell_parts, contacts, root_paths)
 from guest_ids import install as install_guest_ids
@@ -584,6 +586,7 @@ if __name__=='__main__':
     print('Britsmaid production service starting.' if PRODUCTION else 'Britsmaid local preview: http://127.0.0.1:8000 | Admin: /admin',flush=True)
     if not PRODUCTION and (DATA/'local-login.txt').exists(): print('Local login details are in .data/local-login.txt (never publish this file).',flush=True)
     start_calendar_worker(app)
+    start_notification_worker(app)
     proxy_options={}
     if os.environ.get('BRITSMAID_TRUST_PROXY')=='1':
         proxy_options=dict(trusted_proxy='*',trusted_proxy_count=1,trusted_proxy_headers={'x-forwarded-for','x-forwarded-proto'})
