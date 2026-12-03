@@ -1,5 +1,6 @@
 BRITSMAID — RENDER LAUNCH CHECKLIST
 Prepared 3 December 2026. No hosting purchase, cloud deployment or DNS change authorised yet.
+PROGRESS UPDATE: the owner subsequently approved $8.25/month and the separate website service has been deployed and tested. Analytics and private R2 backup/restore are verified. See RENDER-DEPLOYMENT-STATUS.txt for current facts; the preparation instructions below are retained for reference. DNS cutover is still pending.
 
 SYSTEM WE ARE DEPLOYING
 Website, CMS, CRM, guest feedback, bookings and iCal operations run in one Python Flask service served by Waitress. SQLite stores the website's content and operational records. A persistent /data disk stores the database, uploaded property photos and encrypted daily backups. Guest ID images are encrypted inside the database, not public image files. This is a single-service installation, not a horizontally scaled or high-availability database cluster.

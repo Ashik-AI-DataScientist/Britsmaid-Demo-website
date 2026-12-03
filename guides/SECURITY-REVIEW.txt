@@ -30,6 +30,9 @@ CHANGES / CONTROLS CHECKED
 - iCal import restricts trusted HTTPS providers/public addresses and disallows redirects, private-network targets and oversized feeds. Real provider behavior still requires staging verification. iCal is periodic, not instant inventory synchronisation.
 - Guest ID encryption/access control, minor/guardian validation, atomic rejection, retention purging and omission from public data tested.
 
+CURRENT DEPLOYMENT UPDATE
+The separate Render website has now passed live staging checks, an actual R2 restore drill and GA4 Realtime/consent verification. Synthetic test records have been removed and the clean state verified. See RENDER-DEPLOYMENT-STATUS.txt; earlier pre-deployment findings below describe the original review stage. The app and domain DNS remain unchanged.
+
 COOKIES AND ANALYTICS
 Essential storage supports sessions, form security, calculator handoff and privacy choices. Optional GA4 uses basic consent behavior: no Google script/request is initiated by this integration before analytics consent. Essential only works without analytics. Cookie settings are available again in the footer. Consent lasts 180 days and a Measurement ID change triggers a new choice. Withdrawal disables tracking, removes accessible GA cookies and reloads the page without the Google tag.
 GA4 account/property is created under the authorised Google account. Measurement ID G-0XQ1XP3S21 is ready for deployment configuration and editable in the protected Website & SEO page. Enhanced Measurement, Signals, user-provided data, granular location/device collection and ads personalisation are off; two-month retention is saved. No admin/API/guest-document page loads this integration. Live receipt is still unverified.

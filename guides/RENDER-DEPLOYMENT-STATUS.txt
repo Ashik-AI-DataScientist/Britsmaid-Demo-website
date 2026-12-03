@@ -1,0 +1,83 @@
+BRITSMAID WEBSITE — DEPLOYMENT STATUS
+3 December 2026, India time
+
+WEBSITE SERVICE
+Temporary website: https://britsmaid-website.onrender.com
+Admin: https://britsmaid-website.onrender.com/admin
+Owner login: ashik.ma@britsmaid.in (password kept privately by owner)
+Render service: srv-dc8qma1ksfps73bvhik0
+Dashboard: https://dashboard.render.com/web/srv-dc8qma1ksfps73bvhik0
+Source: Ashik-AI-DataScientist/Britsmaid-Demo-website
+Branch: release/render-security-preflight
+Deployed code: 9fbc85f7396187a2a5b9dccc4a573c686918b0fe
+Docker, Singapore, one 0.5 CPU / 512 MB instance, 5 GB persistent disk at /data.
+Approved recurring base: $7 compute + $1.25 disk = $8.25/month before tax/usage extras.
+Auto-deploy disabled. Future source changes require an intentional manual deployment.
+
+EXISTING APP
+No app service, app database, app storage, app credentials or app DNS record was changed.
+Website and app remain separate systems; data synchronisation is a later authenticated API integration.
+
+VERIFIED ON THE DEPLOYED WEBSITE
+- Linux Docker build, HTTPS startup and database health.
+- All 13 public page routes returned success with staging noindex and frame protection.
+- Owner login, secure session flags, blocked unauthenticated CRM access.
+- Missing-CSRF and cross-origin writes rejected; private data/source paths unavailable.
+- Two actual property listings seeded, no local CRM or bookings migrated.
+- Tailored proposal stored full answers, source and enquiry reference in CRM.
+- Request retry did not duplicate the lead; CRM stage/note history saved; stale updates rejected.
+- CRM answers, reference, stage and history survived restarting only the website service.
+- Booking saved as an enquiry; retry idempotent; dates/notes visible to admin.
+- Confirming a booking without the explicit availability check was rejected.
+- Feedback saved unpublished; no public display before approval; publishing without permission rejected.
+- Test image accepted, converted and served from persistent storage.
+- Cleanup verified after all tests: CRM, bookings and reviews are empty; test media removed; both real properties retained; no synthetic calendar blocks. Anonymous retry receipts and audit history are retained as technical test history.
+- Mobile home menu at 390 px and key listing/form/policy pages had no horizontal overflow.
+- Real photos loaded. The gallery's intentionally empty preview image is not a failed asset.
+- Analytics loads only after opt-in; withdrawal removes the Google tag on reload.
+- GA4 Realtime displayed an active user and page_view events from the live test.
+- A final login redirect check timed out once; its read-only retry passed. No persistent failure was reproduced.
+
+BACKUPS
+Dedicated PRIVATE R2 bucket: britsmaid-website-backups. Public access remains disabled.
+New credentials are scoped to this bucket only, with one-year expiry; renew before expiry.
+Daily full encrypted backups and retrying off-site upload are configured.
+Seven-day deletion applies ONLY to backup copies under website/, not live website data.
+First remote file observed: website/britsmaid-20261203T174814064629Z.bmb.
+Downloaded copy authenticated/decrypted successfully, ZIP checked, SQLite integrity passed and two properties verified.
+Decrypted temporary restore files were removed. Keep backup and ID keys separately for recovery.
+Provider deploy-failure notifications use the workspace default; backup failure email alerts are not configured.
+
+ANALYTICS
+Account 418294697; property 566973212; stream 16471164952.
+Measurement ID G-0XQ1XP3S21; owner ashikmasharaf97@gmail.com.
+Privacy configuration and consent behavior are documented in RENDER-LAUNCH-CHECKLIST.txt.
+
+CONNECTING BRITSMAID.IN — NOT DONE YET
+Public DNS observed: NS cosmos.dns-parking.com and nova.dns-parking.com.
+Existing apex A: 216.198.79.1. Existing www CNAME: f46526f587cbfdf0.vercel-dns-017.com.
+Keep an export/screenshot of the complete DNS zone before changing website records.
+1. Add britsmaid.in as a custom domain on THIS website service in Render. Root-domain setup also adds www redirecting to the root. Review any custom-domain usage charge shown before accepting.
+2. In the current authoritative DNS provider (Hostinger account), replace only the website's apex A and www CNAME using the exact values Render displays.
+   Current official fallback A target for other DNS providers: 216.24.57.1.
+   www CNAME target: britsmaid-website.onrender.com.
+   Remove conflicting A/AAAA records only for these website names when needed. Do not remove unrelated subdomain records.
+3. Preserve app.britsmaid.in and ALL mail MX/SPF/DKIM/DMARC records. Keep existing nameservers; R2 usage does not require moving DNS to Cloudflare.
+4. Verify domain ownership/routing in Render, wait for TLS issuance, and test apex, www redirect, forms and admin over HTTPS.
+5. Set Website & SEO > Final website address to https://britsmaid.in. This turns on public indexing and canonical/sitemap URLs. Admin/API remain noindex.
+6. Verify britsmaid.in in Google Search Console with its DNS TXT record, submit https://britsmaid.in/sitemap.xml and request indexing for key pages. Check GA4 Realtime again on the final domain. Indexing/rankings are not immediate or guaranteed.
+7. Keep the old hosting available until cutover checks pass and DNS caches update; then retire it separately if appropriate.
+Official instructions: https://render.com/docs/custom-domains
+DNS targets: https://render.com/docs/configure-other-dns
+
+STILL REQUIRES CONFIGURATION
+- Automatic enquiry email notifications: company sender/provider settings and delivery test.
+- Real OTA calendars: owner's private iCal links, import/export configuration and conflict checks. iCal is polling-based, not instant rate/inventory synchronisation.
+- Payment provider remains the agreed placeholder; no automatic charging.
+- Website/app shared-data integration remains deferred.
+- Single owner-level admin currently; no built-in MFA or separate staff roles. Provider account MFA remains recommended.
+- No DNS cutover or Search Console domain verification has been performed.
+
+SECURITY SCOPE
+Automated local suite: 42 Python tests and 16 JavaScript client checks passed; locked-dependency scan found no known advisories at review time.
+This verification is functional/security testing of the stated cases, not an independent penetration test or a guarantee against every vulnerability.
