@@ -82,3 +82,12 @@ body>header{background:linear-gradient(105deg,#e5d9c7,#d8c7ae);border-bottom:1px
 @media(max-width:900px){.earnings-layout h2{max-width:none}.home-services-head{align-items:start}.home-services-head>a{white-space:normal;max-width:25ch;flex-shrink:0}.navbar nav.open{background:#e3d5bf}}
 @media(max-width:700px){.home-services-head .service-unity{font-size:.82rem;margin-top:12px}.home-services-head>a{max-width:none}.earnings-layout h2{font-size:clamp(2.1rem,6.7vw,2.8rem);line-height:1.18;letter-spacing:-.035em}.homepage .earnings-layout h2{font-size:clamp(2.1rem,6.7vw,2.8rem)}.earnings-layout{gap:24px}.navbar nav.open{background:#e3d5bf}.service-scope-note{font-size:.84rem;padding:13px 15px}}
 header .navbar .brand>span{color:#173b32}
+/* Shared public action colours, including mobile and privacy controls. */
+:root{--action-green:#1c493d;--action-hover:#143a30;--champagne:#dfcba6;--champagne-hover:#eddbb8;--footer-green:#102e29}
+.navbar .nav-cta,.btn-primary,.submit-btn,.cookie-dialog button[value=save]{background:var(--action-green);color:#fff8e9;border-color:var(--action-green)}
+.navbar .nav-cta:hover,.btn-primary:hover,.submit-btn:hover,.cookie-dialog button[value=save]:hover{background:var(--action-hover);color:#fff8e9}
+.home-hero .btn-primary,.footer-studio .footer-chat,.mobile-bar a.primary{background:var(--champagne);color:#15392f;border-color:var(--champagne)}
+.home-hero .btn-primary:hover,.footer-studio .footer-chat:hover,.mobile-bar a.primary:hover{background:var(--champagne-hover);color:#15392f}
+.footer-studio,.mobile-bar{background:var(--footer-green)}
+@media(max-width:900px){.navbar nav.open{box-sizing:border-box;max-height:calc(100dvh - 100px);overflow-y:auto;overscroll-behavior:contain}}
+@media(max-width:768px){.navbar nav.open{max-height:calc(100dvh - 160px - env(safe-area-inset-bottom,0px))}}
