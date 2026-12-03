@@ -1,4 +1,5 @@
 BRITSMAID WEBSITE — AUTOMATIC ENQUIRY EMAILS
+DEPLOYMENT UPDATE, 4 December 2026: commit 2d86c36 is live on the website service only. All 47 Python tests and 16 client checks passed. A live final-domain test saved the enquiry and exactly one queued alert across a duplicate retry; that synthetic enquiry, retry receipt and queued alert were removed afterwards. Actual SMTP sending remains disabled until the owner enters private mailbox credentials and a delivery test passes.
 
 The notification outbox saves one event in the same database transaction as a property enquiry, booking request or feedback submission. A worker checks every 15 seconds. Saving an enquiry does not wait for SMTP, and mail failures do not lose the CRM/booking record.
 Failed delivery retries with increasing delays up to one hour. Successful events are not sent again during normal retries. Stable Message-ID values help mail clients identify retries, but an SMTP disconnect after acceptance or process crash can still cause duplicate emails: this is an at-least-once delivery design, not an exactly-once guarantee.

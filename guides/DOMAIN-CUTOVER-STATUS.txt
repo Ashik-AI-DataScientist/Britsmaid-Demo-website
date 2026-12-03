@@ -47,3 +47,5 @@ Final-domain proposal submission was verified in CRM with retained answers and s
 
 EMAIL ALERT IMPLEMENTATION UPDATE
 Durable transactional notification outbox and background SMTP worker are implemented, with TLS, retry backoff, short leases and no form answers/private IDs in notification emails. See ENQUIRY-EMAIL-SETUP.txt. SMTP credentials and a real inbox delivery test are still pending. No new email subscription was purchased.
+The implementation is deployed as commit 2d86c36 on the separate website service. A final-domain test confirmed one queued alert for a saved enquiry even when the same submission was retried. The synthetic test and its queued message were removed. 47 Python tests plus 16 client checks passed.
+Google Search Console ownership, sitemap success (9 discovered pages), live homepage crawl and homepage indexing request are complete. Only the owner's Google account is listed under Users and permissions, with zero unused ownership tokens.
