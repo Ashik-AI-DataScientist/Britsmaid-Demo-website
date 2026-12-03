@@ -1,0 +1,42 @@
+BRITSMAID.IN — DOMAIN CUTOVER STATUS
+4 December 2026, India time
+
+CONNECTED
+https://britsmaid.in now routes to the separate Britsmaid Render website.
+https://www.britsmaid.in redirects to https://britsmaid.in.
+Both domain names verified in Render; both HTTPS certificates issued.
+Normal certificate/hostname validation passed against Render's ingress.
+The local ISP still returned older cached website records during testing, so tests used a process-local DNS mapping to the published Render IP while keeping TLS verification fully enabled. No system DNS configuration was changed. Some visitors may see old routing until their resolver cache expires.
+
+ONLY THESE TWO DNS RECORDS CHANGED
+A @: 216.198.79.1 -> 216.24.57.1
+CNAME www: f46526f587cbfdf0.vercel-dns-017.com -> britsmaid-website.onrender.com
+DNS export saved privately before the changes.
+Public DNS comparison confirmed these unchanged: app CNAME, three Zoho MX records, SPF, DKIM, Zoho verification TXT and both nameservers.
+No app service, app data, app credentials, app deployment or company mail configuration changed.
+
+VERIFIED ON THE FINAL DOMAIN
+- HTTPS health/database response.
+- New website identity before sending admin credentials.
+- Owner admin login and settings save through the final origin.
+- All 13 public page routes returned success.
+- Final website address saved as https://britsmaid.in.
+- Public robots/indexing enabled; sitemap uses final-domain property URLs.
+- Admin remains noindex.
+- www redirects to apex over validated HTTPS.
+No synthetic enquiries were created during these final-domain checks. End-to-end CRM, booking, review, image and recovery checks were already completed on the same Render backend as documented in RENDER-DEPLOYMENT-STATUS.txt.
+
+ACCOUNT SECURITY REVIEW
+Domain ownership and transfer lock confirmed. Hostinger shared-user and API-token lists were empty; inspected social integrations were not connected.
+Owner reports changing the password. Hostinger stated password changes log out other devices.
+Email-based 2FA is verified ON; new-device verification is ON.
+Recovery email still appeared unset on a fresh account-profile check. Owner is completing it privately.
+2FA codes go to the company contact mailbox: control of that mailbox and its Zoho administrator account still needs confirmation before concluding the previous agency has no possible account-recovery route.
+Do not publish backup codes, passwords, account recovery details or DNS export files to GitHub.
+
+REMAINING
+- Complete/verify independent Hostinger recovery email.
+- Confirm previous agency has no company-mailbox or Zoho-admin access.
+- Google Search Console ownership verification and sitemap submission are not yet completed. A crawlable sitemap alone does not guarantee indexing or rankings.
+- Automatic enquiry email alerts and real OTA iCal feeds still require configuration, as previously documented.
+- Payment provider and website/app synchronisation remain deferred.

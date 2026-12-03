@@ -1,5 +1,6 @@
 BRITSMAID WEBSITE — DEPLOYMENT STATUS
 3 December 2026, India time
+UPDATE 4 December: the final domain and www are now verified with issued HTTPS certificates, final-domain page/admin checks passed, and public indexing settings enabled. See DOMAIN-CUTOVER-STATUS.txt for the current cutover and account-security status. Earlier preparation details below are retained for history.
 
 WEBSITE SERVICE
 Temporary website: https://britsmaid-website.onrender.com
