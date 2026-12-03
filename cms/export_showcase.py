@@ -40,7 +40,18 @@ def export(base='/Britsmaid-Demo-website'):
         seed=dict(version=now.isoformat(),receipts={},stages=STAGES,content=dict(properties=props,reviews=[],settings=settings,media=[],activity=[]),leads=[lead],operations=dict(bookings=[booking],calendars=[dict(property_id=p['id'],feeds=[],summary=dict(feed_count=0,configured=False,needs_review=False),export_url='Showcase only · connect after backend deployment',preview=True) for p in props]))
         paths=['/','/stay.html','/property-management.html','/airbnb-management.html','/short-term-rental-management.html','/partner-with-us.html','/sell-your-property.html','/privacy-policy.html','/cookie-policy.html','/terms.html','/feedback']+['/stays/'+p['slug'] for p in props]
         def write(path,source):
-            source=source.replace('</head>','<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/assets/showcase.css"><script src="/assets/showcase-data.js"></script><script src="/assets/showcase.js"></script></head>')
+            adapter='<link rel="stylesheet" href="/assets/showcase.css"><script src="/assets/showcase-data.js"></script><script src="/assets/showcase.js"></script>' if path=='/admin' else '<script src="/assets/contact-site.js"></script>'
+            source=source.replace('</head>','<meta name="robots" content="noindex,nofollow">'+adapter+'</head>')
+            if path!='/admin':
+                source=source.replace('leadEndpoint:"/api/leads"','leadEndpoint:null')
+                source=source.replace('data-managed-booking="true"','data-managed-booking="false"')
+                source=source.replace('Save &amp; enquire','Enquire').replace('Save & enquire','Enquire')
+                source=source.replace('Your request is saved for our team, then your details are prepared for WhatsApp or email.','Your details are prepared for WhatsApp or email.')
+                source=re.sub(r'<div class="availability-panel".*?</div></aside>', '<p class="note">Contact us to confirm availability for your preferred dates.</p></aside>',source,flags=re.S)
+                source=source.replace('They are saved for our team to review.','Our team reviews the details you send.')
+                source=source.replace('Submitting a partnership or tailored-proposal form saves your name, phone or email, property answers, illustrative scenario and consent in our private CRM.','When you send a partnership or tailored-proposal enquiry, our team receives your name, phone or email, property answers, illustrative scenario and consent through your chosen contact channel.')
+                source=re.sub(r'<p>If you choose to provide check-in registration.*?</p>', '<p>Check-in registration requirements are shared by our team before arrival. Please do not send identity documents through website feedback forms.</p>',source,flags=re.S)
+                source=source.replace('Enquiries on the full website are saved through our own backend; the older Google Apps Script receiver is not used for these forms.','Enquiries and feedback are prepared on your device and sent when you press Send in WhatsApp or your email application.')
             source=re.sub(r'((?:href|src|action)=")/(?!/)',lambda m:m[1]+base+'/',source)
             source=source.replace("url('/assets/","url('"+base+"/assets/").replace('url("/assets/','url("'+base+'/assets/')
             target=output/('index.html' if path=='/' else path.lstrip('/') if path.endswith('.html') else path.lstrip('/')+'/index.html');target.parent.mkdir(parents=True,exist_ok=True);target.write_text(source,encoding='utf8')
