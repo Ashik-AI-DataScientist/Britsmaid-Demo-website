@@ -36,20 +36,19 @@ document.addEventListener('DOMContentLoaded', function () {
     whatsappShare.className = 'btn-primary'; whatsappShare.textContent = 'Send enquiry via WhatsApp ↗'; whatsappShare.target = '_blank'; whatsappShare.rel = 'noopener noreferrer';
     emailShare.className = 'btn-secondary'; emailShare.textContent = 'Send enquiry by email ↗';
     shareRow.append(whatsappShare,emailShare); whatsappPrompt.after(shareRow);
+    var channels=document.createElement('div');channels.className='enquiry-share';
+    ['whatsapp','email'].forEach(function(channel){var button=document.createElement('button');button.type='submit';button.value=channel;button.className='btn-secondary';button.textContent=channel==='whatsapp'?'Send my enquiry via WhatsApp ↗':'Send my enquiry by email ↗';channels.append(button);});
+    form.querySelector('[type=submit]').after(channels);
+    var shareMessage='';
+    var copyMessage=document.createElement('button');copyMessage.type='button';copyMessage.className='btn-secondary';copyMessage.textContent='Copy full enquiry';shareRow.append(copyMessage);
+    copyMessage.addEventListener('click',async function(){try{await navigator.clipboard.writeText(shareMessage);copyMessage.textContent='Enquiry copied ✓';}catch(error){status.textContent='Your message is ready in the WhatsApp and email links. You can also download your complete enquiry below.';}});
     function prepareShare() {
-      var lines = ['Hello Britsmaid, here is my ' + draft.form_type + ' property enquiry.', ''];
-      Object.keys(draft.answers).forEach(function (key) {
-        var control = form.querySelector('[name="' + key + '"]');
-        var label = key === 'amenities' ? 'Amenities' : key === 'consent' ? 'Consent' : control && control.labels && control.labels[0] ? control.labels[0].textContent.replace(/\s*\*$/, '').trim() : key.replace(/_/g, ' ');
-        var value = draft.answers[key];
-        lines.push(label + ': ' + (Array.isArray(value) ? value.join(', ') || 'None' : value || 'Not provided'));
-      });
-      if (draft.calculator) lines.push('Illustrative monthly gross revenue: INR ' + draft.calculator.estimate.low + '–' + draft.calculator.estimate.high + ' (not guaranteed)');
-      lines.push('Enquiry reference: ' + (draft.reference||draft.submission_id));
-      var message = lines.join('\n');
-      whatsappShare.href = 'https://wa.me/' + ((window.BritsmaidContact || {}).whatsapp || '919747083777') + '?text=' + encodeURIComponent(message);
-      emailShare.href = 'mailto:' + ((window.BritsmaidContact || {}).email || 'contact@britsmaid.in') + '?subject=' + encodeURIComponent('Britsmaid ' + draft.form_type + ' property enquiry') + '&body=' + encodeURIComponent(message);
+      shareMessage=window.BritsmaidMessages.property(draft);
+      var subject=draft.form_type==='sale'?'Property sale enquiry':'Tailored property management proposal';
+      whatsappShare.href=window.BritsmaidMessages.href('whatsapp',shareMessage,subject);
+      emailShare.href=window.BritsmaidMessages.href('email',shareMessage,subject);
       shareRow.hidden = false;
+      if(draft.reference)channels.hidden=true;
     }
     function validateContact() {
       form.querySelectorAll('input[type="text"][required]').forEach(function (input) { input.setCustomValidity(input.value.trim() ? '' : 'Please complete this field.'); });
@@ -61,15 +60,18 @@ document.addEventListener('DOMContentLoaded', function () {
       if ((method.value === 'WhatsApp' || method.value === 'Phone call') && !p) phone.setCustomValidity('Please provide a mobile number for your selected contact method.');
     }
     var submitting=false,revision=0,savedRevision=-1;
-    function changed(){revision++;validateContact();draft=null;download.hidden=true;shareRow.hidden=true;whatsappPrompt.hidden=true;status.textContent='';}
+    function changed(){revision++;validateContact();draft=null;download.hidden=true;shareRow.hidden=true;channels.hidden=false;copyMessage.textContent='Copy full enquiry';whatsappPrompt.hidden=true;status.textContent='';}
     form.addEventListener('input',changed);
     form.addEventListener('proposal:prefilled',changed);
     form.addEventListener('change', validateContact);
-    form.querySelector('[type="submit"]').addEventListener('click', validateContact);
+    form.querySelectorAll('[type="submit"]').forEach(function(button){button.addEventListener('click', validateContact);});
     form.addEventListener('submit', async function (event) {
       event.preventDefault(); validateContact();
       if (submitting || !form.reportValidity()) return;
-      if(savedRevision===revision&&draft){status.textContent='Enquiry submitted. Enquiry reference: '+draft.reference;return;}
+      var channel=event.submitter&&['whatsapp','email'].includes(event.submitter.value)?event.submitter.value:null;
+      var handoff=channel?window.BritsmaidMessages.reserve(channel):null;
+      function launch(){if(handoff)handoff.send(channel==='email'?emailShare.href:whatsappShare.href);}
+      if(savedRevision===revision&&draft){status.textContent='Enquiry submitted. Enquiry reference: '+draft.reference;prepareShare();launch();return;}
       var formData = new FormData(form);
       var answers = Object.fromEntries(formData.entries());
       if (form.dataset.formType === 'management') answers.amenities = formData.getAll('amenities');
@@ -84,9 +86,9 @@ document.addEventListener('DOMContentLoaded', function () {
       if (!window.BritsmaidConfig.leadEndpoint && !window.BritsmaidConfig.appsScriptUrl) {
         prepareShare();
         status.textContent = 'Your completed enquiry is ready. It has not been sent. Choose WhatsApp or email below and press Send in your app, or download a copy.';
-        download.hidden = false; return;
+        download.hidden = false; launch(); return;
       }
-      var button = form.querySelector('[type="submit"]'),sentDraft=draft,sentRevision=revision;submitting=true;button.disabled=true;status.textContent='Sending your enquiry…';
+      var buttons=Array.from(form.querySelectorAll('[type="submit"]')),sentDraft=draft,sentRevision=revision;submitting=true;buttons.forEach(function(button){button.disabled=true;});status.textContent='Sending your enquiry…';
       try {
         var receipt;
         if (window.BritsmaidConfig.leadEndpoint && window.BritsmaidLeads) receipt=await window.BritsmaidLeads.submit(draft);
@@ -98,10 +100,10 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         if (!receipt.accepted || !receipt.submission_id) throw new Error('Missing confirmation');
         sentDraft.reference=String(receipt.reference||receipt.submission_id).replace(/^LEAD-/, 'ENQ-');
-        if(revision===sentRevision){savedRevision=revision;status.textContent='Enquiry submitted. Enquiry reference: '+sentDraft.reference;prepareShare();whatsappPrompt.hidden=false;download.hidden=false;}
-        else status.textContent='Your previous answers were submitted. Enquiry reference: '+sentDraft.reference+'. Your latest edits have not been submitted.';
-      } catch (error) {if(revision===sentRevision){draft=sentDraft;prepareShare();download.hidden=false;}status.textContent='Your enquiry has not been confirmed as saved. '+(error.message||'Please retry.')+' You can also use WhatsApp or email below.';}
-      finally {submitting=false;button.disabled=false;}
+        if(revision===sentRevision){savedRevision=revision;status.textContent='Enquiry submitted. Enquiry reference: '+sentDraft.reference;prepareShare();whatsappPrompt.hidden=false;download.hidden=false;launch();}
+        else {if(handoff)handoff.cancel();status.textContent='Your previous answers were submitted. Enquiry reference: '+sentDraft.reference+'. Your latest edits have not been submitted.';}
+      } catch (error) {if(handoff)handoff.cancel();if(revision===sentRevision){draft=sentDraft;prepareShare();download.hidden=false;}status.textContent='Your enquiry has not been confirmed as saved. '+(error.message||'Please retry.')+' You can also use WhatsApp or email below.';}
+      finally {submitting=false;buttons.forEach(function(button){button.disabled=false;});}
     });
     download.addEventListener('click', function () {
       if (!draft) return;

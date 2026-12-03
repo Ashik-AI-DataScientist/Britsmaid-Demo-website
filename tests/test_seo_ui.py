@@ -104,14 +104,16 @@ class SearchAndUI(unittest.TestCase):
             response=self.client.get('/assets/fonts/'+filename)
             self.assertEqual(response.status_code,200);response.close()
     def test_villa_whatsapp_is_property_specific_without_javascript(self):
-        with cms.app.app_context():names={p['slug']:p['name'] for p in cms.property_rows(True)}
+        with cms.app.app_context():
+            names={p['slug']:p['name'] for p in cms.property_rows(True)}
+            whatsapp=cms.settings()['whatsapp']
         for slug in ('aluva-villa','kumbalangi-villa'):
             name=names[slug]
             source=self.client.get('/stays/'+slug).text
             links=[a['href'] for tag,a in Elements(source).tags if tag=='a' and 'data-property-whatsapp' in a]
             self.assertEqual(len(links),2)
             for link in links:
-                self.assertIn('wa.me/919747083777',link)
+                self.assertIn('wa.me/'+whatsapp,link)
                 self.assertIn(name,parse_qs(urlsplit(link).query)['text'][0])
             self.assertIn('aria-controls="villa-photographs"',source)
             self.assertIn('fetchpriority="high"',source)

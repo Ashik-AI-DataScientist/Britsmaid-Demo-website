@@ -47,6 +47,7 @@ document.addEventListener('DOMContentLoaded',function(){
       const registration=window.BritsmaidGuestRegistration?.read()||{guests:[],files:[]};payload.guest_manifest=registration.guests;payload.id_consent=booking.elements.id_consent?.checked||false;payload.guardian_consent=booking.elements.guardian_consent?.checked||false;
       let body=payload;if(registration.guests.length){body=new FormData();body.append('payload',JSON.stringify(payload));for(const [key,file] of registration.files)body.append(key,file);}
       const preparedMessage=window.BritsmaidBooking.message(booking);
+      const handoff=window.BritsmaidMessages?.reserve(channel);
       const controls=Array.from(booking.querySelectorAll('input,select,textarea,button'));
       const disabledBefore=controls.map(x=>x.disabled);controls.forEach(x=>x.disabled=true);
       output.classList.remove('error');output.textContent='Saving your booking enquiry…';
@@ -54,7 +55,9 @@ document.addEventListener('DOMContentLoaded',function(){
         const receipt=await submit('/api/bookings',body);savedReference=receipt.reference;
         window.BritsmaidBooking.links(shares,booking,receipt.reference,channel,preparedMessage);
         shares.hidden=false;output.textContent='Your enquiry is saved. Reference: '+receipt.reference+'. Continue below and press Send in your app. Your booking is not confirmed and no payment has been taken.';
+        handoff?.send(window.BritsmaidBooking.href(channel,preparedMessage+'\nReference: '+receipt.reference,booking.dataset.property));
       }catch(error){
+        handoff?.cancel();
         output.classList.add('error');output.textContent=error.message;
         // A network/server failure must never prevent a direct booking enquiry.
         // Known validation failures still need correction before a draft is offered.

@@ -92,4 +92,20 @@ class ContentTests(unittest.TestCase):
         self.assertIn('application/ld+json',self.client.get('/stays/aluva-villa').text)
         self.assertEqual(self.client.get('/admin').headers['Cache-Control'],'no-store')
 
+    def test_contact_settings_and_shared_enquiry_script(self):
+        settings=self.content()['settings']
+        settings.update(phone='+91 94953 92697',whatsapp='919495392697')
+        self.assertEqual(self.post('/admin/api/settings',settings).status_code,200)
+        for path in ['/','/partner-with-us.html','/sell-your-property.html','/stays/aluva-villa']:
+            source=self.client.get(path).text
+            self.assertIn('tel:+919495392697',source)
+            self.assertIn('+91 94953 92697',source)
+            self.assertIn('"whatsapp": "919495392697"',source)
+            helper=source.index('/assets/enquiry-messages.js')
+            self.assertLess(helper,source.index('</head>'))
+            self.assertEqual(source.count('/assets/enquiry-messages.js'),1)
+        response=self.client.get('/assets/enquiry-messages.js')
+        self.assertEqual(response.status_code,200)
+        response.close()
+
 if __name__=='__main__':unittest.main(verbosity=2)

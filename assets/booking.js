@@ -3,22 +3,23 @@ window.BritsmaidBooking = {
   message: function (form, reference) {
     var d = new FormData(form);
     var clean = function (key) { return String(d.get(key) || '').trim(); };
-    return ['Hello Britsmaid, I would like to enquire about a stay.', '',
+    return ['Hello Britsmaid team,', 'I would like to book a stay. Please review my enquiry below.', '', 'BOOKING DETAILS',
       'Property: ' + form.dataset.property,
       'Check-in: ' + (clean('check_in') || 'Please help me choose dates'),
       'Check-out: ' + (clean('check_out') || 'To be discussed'),
       'Guests: ' + (clean('guests') || 'To be discussed'),
+      '', 'MY CONTACT DETAILS',
       'Name: ' + (clean('guest_name') || 'Not provided'),
       'Phone: ' + (clean('phone') || 'Not provided'),
       'Email: ' + (clean('email') || 'Not provided'),
-      'Notes: ' + (clean('notes') || 'None'),
+      '', 'SPECIAL REQUESTS', 'Notes: ' + (clean('notes') || 'None'),
       ...(reference ? ['Reference: ' + reference] : []),
       ...(form.dataset.propertyUrl ? ['Property page: ' + form.dataset.propertyUrl] : []),
-      '', 'Please confirm availability, the total price and booking terms.'].join('\n');
+      '', 'Please confirm availability, the total price and booking terms. Thank you.'].join('\n');
   },
   href: function (channel, message, property) {
     var contact = window.BritsmaidContact || {};
-    return channel === 'email' ? 'mailto:' + (contact.email || 'contact@britsmaid.in') + '?subject=' + encodeURIComponent('Booking enquiry — ' + property) + '&body=' + encodeURIComponent(message) : 'https://wa.me/' + (contact.whatsapp || '919747083777') + '?text=' + encodeURIComponent(message);
+    return channel === 'email' ? 'mailto:' + (contact.email || 'contact@britsmaid.in') + '?subject=' + encodeURIComponent('Booking enquiry — ' + property) + '&body=' + encodeURIComponent(message) : 'https://wa.me/' + (contact.whatsapp || '919495392697') + '?text=' + encodeURIComponent(message);
   },
   links: function (container, form, reference, channel, preparedMessage) {
     container.replaceChildren();
