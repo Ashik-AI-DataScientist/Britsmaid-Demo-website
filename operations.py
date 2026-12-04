@@ -417,12 +417,12 @@ def start_calendar_worker(app):
             try:
                 with app.app_context():
                     extension=app.extensions['britsmaid_operations']
-                    app.extensions['britsmaid_guest_ids']['purge']()
-                    from backup import daily_backup, upload_pending_backups
+                    try:app.extensions['britsmaid_guest_ids']['purge']()
+                    except Exception:app.logger.error('Guest document retention needs attention.')
+                    from maintenance import run_backup_check
                     try:
                         backup_data=os.environ.get('BRITSMAID_DATA_DIR',str(Path(__file__).resolve().parent/'.data'))
-                        daily_backup(backup_data,os.environ.get('BRITSMAID_BACKUP_KEY',''))
-                        upload_pending_backups(backup_data)
+                        run_backup_check(extension['db'](),backup_data,os.environ.get('BRITSMAID_BACKUP_KEY',''))
                     except Exception:
                         app.logger.error('Local or off-site encrypted backup failed. Check backup configuration, capacity and R2 access; pending uploads retry on the next worker cycle.')
                     ids=[r['id'] for r in extension['db']().execute('SELECT id FROM calendar_feeds WHERE enabled=1')]

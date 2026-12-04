@@ -10,7 +10,7 @@ import time
 from email.message import EmailMessage
 from flask import jsonify
 
-LABELS={'lead':'Property enquiry','booking':'Booking enquiry','feedback':'Guest feedback'}
+LABELS={'lead':'Property enquiry','booking':'Booking enquiry','feedback':'Guest feedback','system':'Website operational alert'}
 _started=False
 
 def initialise(conn):
@@ -43,10 +43,13 @@ def send_message(config,row,origin):
     message['Subject']='Britsmaid: '+LABELS[row['kind']]+' — '+row['reference']
     digest=hashlib.sha256((row['kind']+':'+row['record_id']).encode()).hexdigest()[:32]
     message['Message-ID']='<'+digest+'@britsmaid.in>'
-    section={'lead':'crm','booking':'bookings','feedback':'reviews'}[row['kind']]
-    message.set_content(LABELS[row['kind']]+' received.\n\nReference: '+row['reference']+
-        '\n\nReview the saved details securely in your admin studio:\n'+origin.rstrip('/')+'/admin#'+section+
-        '\n\nGuest IDs, private documents and form answers are not included in this notification.\n')
+    section={'lead':'crm','booking':'bookings','feedback':'reviews','system':'settings'}[row['kind']]
+    if row['kind']=='system':
+        message.set_content('The website backup check needs attention.\n\nReference: '+row['reference']+'\n\nReview Website & SEO > Backup health in the admin studio:\n'+origin.rstrip('/')+'/admin#settings\n\nExisting website data has not been deleted. Backup uploads retry automatically. This alert contains no private records or credentials.\n')
+    else:
+        message.set_content(LABELS[row['kind']]+' received.\n\nReference: '+row['reference']+
+            '\n\nReview the saved details securely in your admin studio:\n'+origin.rstrip('/')+'/admin#'+section+
+            '\n\nGuest IDs, private documents and form answers are not included in this notification.\n')
     context=ssl.create_default_context()
     factory=smtplib.SMTP_SSL if config['port']==465 else smtplib.SMTP
     kwargs={'timeout':15}

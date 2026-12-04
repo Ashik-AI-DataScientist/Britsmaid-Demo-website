@@ -180,12 +180,18 @@ def headers(response):
         response.headers['X-Robots-Tag']='noindex, nofollow'
     return response
 
+def authentication_tag(password,identifier):
+    security=app.extensions.get('britsmaid_mfa')
+    epoch=security['epoch'](identifier) if security else 0
+    material=password+('|mfa:'+str(epoch) if epoch else '')
+    return hashlib.sha256(material.encode()).hexdigest()
+
 def admin_required(fn):
     @functools.wraps(fn)
     def wrapped(*args,**kwargs):
         if session.get('admin'):
             account=db().execute('SELECT password FROM admins WHERE id=?',(session['admin'],)).fetchone()
-            tag=hashlib.sha256(account['password'].encode()).hexdigest() if account else ''
+            tag=authentication_tag(account['password'],session['admin']) if account else ''
             if not tag or not secrets.compare_digest(tag,session.get('auth_tag','')): session.clear()
         if not session.get('admin'):
             if request.path.startswith('/admin/api/'):
@@ -286,13 +292,13 @@ def login():
         return render_template('login.html',csrf=csrf(),error='Too many attempts. Try again in 15 minutes.'),429
     user=db().execute('SELECT * FROM admins WHERE email=?',(request.form.get('email','').strip().lower(),)).fetchone()
     matched=check_password_hash(user['password'] if user else LOGIN_DUMMY_HASH,request.form.get('password',''))
-    if not user or not matched:
+    if not user or not matched or not app.extensions['britsmaid_mfa']['accept_factor'](user['id'],request.form.get('code','')):
         attempts=row['attempts']+1 if row and stamp-row['started']<900 else 1
         started=row['started'] if attempts>1 else stamp
         db().execute('INSERT OR REPLACE INTO login_attempts VALUES(?,?,?)',(address,attempts,started));db().commit()
-        return render_template('login.html',csrf=csrf(),error='Email or password not recognised.'),401
+        return render_template('login.html',csrf=csrf(),error='Sign-in details or verification code not recognised.'),401
     db().execute('DELETE FROM login_attempts WHERE address=?',(address,));db().commit()
-    session.clear();session.permanent=True;session['admin']=user['id'];session['email']=user['email'];session['auth_tag']=hashlib.sha256(user['password'].encode()).hexdigest();csrf()
+    session.clear();session.permanent=True;session['admin']=user['id'];session['email']=user['email'];session['auth_tag']=authentication_tag(user['password'],user['id']);csrf()
     return redirect('/admin')
 
 @app.post('/admin/logout')
@@ -376,6 +382,7 @@ def password():
     d=request.get_json(silent=True) or {};p=d.get('password','')
     user=db().execute('SELECT * FROM admins WHERE id=?',(session['admin'],)).fetchone()
     if not check_password_hash(user['password'],d.get('current','')): raise ValueError('Current password is incorrect.')
+    if not app.extensions['britsmaid_mfa']['accept_factor'](session['admin'],d.get('code','')): raise ValueError('Verification code not recognised.')
     if not isinstance(p,str) or not 12<=len(p)<=200: raise ValueError('Use a password of 12–200 characters.')
     db().execute('UPDATE admins SET password=? WHERE id=?',(generate_password_hash(p),session['admin']));record('password updated','admin');db().commit()
     session.clear();return jsonify(saved=True)
@@ -619,6 +626,10 @@ def health():
 initialise()
 from notifications import install as install_notifications, start_worker as start_notification_worker
 install_notifications(app,db,admin_required,settings)
+from maintenance import install as install_maintenance
+install_maintenance(app,db,admin_required,DATA)
+from admin_security import install as install_admin_security
+install_admin_security(app,db,admin_required,csrf,record,authentication_tag)
 from operations import install, start_calendar_worker
 install(app, db, admin_required, settings, property_rows, text, now, record, csrf, shell_parts, contacts, root_paths)
 from guest_ids import install as install_guest_ids

@@ -1,0 +1,4 @@
+(()=>{'use strict';const target=document.querySelector('#backup-status'),button=document.querySelector('#backup-refresh');
+const date=value=>value?new Date(value*1000).toLocaleString():'Not yet confirmed';
+async function refresh(){button.disabled=true;try{const response=await fetch('/admin/api/maintenance',{credentials:'same-origin',cache:'no-store'});if(!response.ok)throw Error('Unable to check backups. Sign in again if your session expired.');const value=await response.json();target.textContent=(value.backup?.error||'Backup checks are running automatically.')+' Last successful check: '+date(value.backup?.last_success)+'. Last local copy: '+date(value.last_local)+'. Last confirmed off-site copy: '+date(value.last_offsite)+'. Retained local copies: '+value.local_copies+'.';}catch(error){target.textContent=error.message;}finally{button.disabled=false;}}
+button.addEventListener('click',refresh);refresh();})();

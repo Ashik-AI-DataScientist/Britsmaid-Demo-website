@@ -18,10 +18,13 @@
   if(!allowed()||loaded)return;loaded=true;window['ga-disable-'+measurement]=false;
   window.dataLayer=window.dataLayer||[];window.gtag=function(){window.dataLayer.push(arguments);};
   window.gtag('consent','default',{analytics_storage:'granted',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
-  window.gtag('js',new Date());
   const cleanPath=location.pathname;
+  // Migrated Google tags can initialise before on-page config is applied.
+  // Set privacy-safe defaults globally before loading any Google code.
+  window.gtag('set',{page_location:location.origin+cleanPath,page_title:'Britsmaid | '+cleanPath,page_referrer:document.referrer?new URL(document.referrer).origin:'',allow_google_signals:false,allow_ad_personalization_signals:false});
+  window.gtag('js',new Date());
   window.gtag('config',measurement,{send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false,cookie_expires:90*86400,page_location:location.origin+cleanPath,page_title:'Britsmaid | '+cleanPath,page_referrer:document.referrer?new URL(document.referrer).origin:'',linker:{accept_incoming:false}});
-  window.gtag('event','page_view',{page_location:location.origin+cleanPath,page_title:'Britsmaid | '+cleanPath,page_referrer:document.referrer?new URL(document.referrer).origin:''});
+  window.gtag('event','page_view',{send_to:measurement,page_location:location.origin+cleanPath,page_title:'Britsmaid | '+cleanPath,page_referrer:document.referrer?new URL(document.referrer).origin:''});
   const script=document.createElement('script');script.async=true;script.src='https://www.googletagmanager.com/gtag/js?id='+measurement;
   script.onerror=()=>{loaded=false;script.remove();};document.head.append(script);
  }
@@ -44,7 +47,7 @@
  banner.querySelector('[data-cookie-manage]').onclick=open;
  dialog.addEventListener('close',()=>{if(dialog.returnValue==='save')save(checkbox.checked);});
  const footer=document.querySelector('footer');if(footer){const button=document.createElement('button');button.type='button';button.className='cookie-reopen';button.textContent='Cookie preferences';button.onclick=open;footer.append(button);}
- document.addEventListener('click',event=>{if(!allowed()||!window.gtag)return;const a=event.target.closest('a[href]');if(!a)return;const u=new URL(a.href,location.href);let channel=u.hostname==='wa.me'?'whatsapp':u.protocol==='mailto:'?'email':u.protocol==='tel:'?'phone':null;if(channel)window.gtag('event','contact_click',{contact_channel:channel});});
+ document.addEventListener('click',event=>{if(!allowed()||!window.gtag)return;const a=event.target.closest('a[href]');if(!a)return;const u=new URL(a.href,location.href);let channel=u.hostname==='wa.me'?'whatsapp':u.protocol==='mailto:'?'email':u.protocol==='tel:'?'phone':null;if(channel)window.gtag('event','contact_click',{send_to:measurement,contact_channel:channel});});
  window.addEventListener('storage',event=>{if(event.key===key){window['ga-disable-'+measurement]=true;location.reload();}});
  if(!allowed())clearAnalyticsCookies();loadAnalytics();
 })();
