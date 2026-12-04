@@ -14,6 +14,13 @@ class Elements(HTMLParser):
     def handle_starttag(self,tag,attrs):self.tags.append((tag,dict(attrs)))
 
 class SearchAndUI(unittest.TestCase):
+    def test_hero_is_prioritised_and_public_logo_is_small(self):
+        source=self.client.get('/').text
+        self.assertIn('as="image" fetchpriority="high" href="/assets/premium-villa-with-pool.webp"',source)
+        self.assertIn('src="/assets/britsmaid-mark.webp"',source)
+        response=self.client.get('/assets/britsmaid-mark.webp')
+        self.assertEqual(response.status_code,200);self.assertLess(len(response.data),20000);response.close()
+
     def test_readable_property_photos_preserve_originals_and_reject_unlisted_files(self):
         with cms.app.app_context():p=cms.property_rows()[0]
         photo=p['photos'][0];alias=cms.public_photo_url(p,photo)

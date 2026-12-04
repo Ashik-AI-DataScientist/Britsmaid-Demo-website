@@ -492,6 +492,7 @@ def contacts(source,s):
     source=re.sub(r'<header>.*?</header>',lambda m:header,source,count=1,flags=re.S)
     source=re.sub(r'<footer\b.*?</footer>',lambda m:footer,source,count=1,flags=re.S)
     source=source.replace('/assets/interior.jpg','/assets/holiday-home-living-space.jpg').replace('/assets/villa-exterior.jpg','/assets/premium-villa-with-pool.jpg')
+    source=source.replace('src="/assets/britsmaid-mark.png"','src="/assets/britsmaid-mark.webp"').replace('/assets/premium-villa-with-pool.jpg','/assets/premium-villa-with-pool.webp')
     source=re.sub(r'(<body\b[^>]*>)',r'\1<a class="skip-link" href="#main-content">Skip to content</a>',source,count=1)
     if '<main' not in source:
         source=source.replace('</header>','</header><main id="main-content">',1).replace('<footer','</main><footer',1)
@@ -550,6 +551,7 @@ def render_public(name):
             options=''.join('<option value="'+html.escape(p['location'],quote=True)+'">'+html.escape(p['location'])+'</option>' for p in {p['location']:p for p in props}.values())
             source=re.sub(r'(<select id="f-location">).*?</select>',lambda m:m[1]+'<option value="">All locations</option>'+options+'</select>',source,flags=re.S)
         if name=='index.html':
+            source=source.replace('</head>','<link rel="preload" as="image" fetchpriority="high" href="'+html.escape(s['hero_image'],quote=True)+'"></head>',1)
             source=source.replace('<section id="stay">',render_template('owner-homecoming.html',detailed=False)+'<section id="stay">',1)
             source=source.replace('Exceptional homes.',html.escape(s['hero_title'])).replace('Expertly cared for.',html.escape(s['hero_emphasis'])).replace(DEFAULT_SETTINGS['hero_intro'],html.escape(s['hero_intro']))
             source=source.replace('<section class="hero home-hero no-border">','<section class="hero home-hero no-border" style="--hero-photo:url(\''+html.escape(s['hero_image'],quote=True)+'\')">')
