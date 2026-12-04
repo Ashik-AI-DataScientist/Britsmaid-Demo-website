@@ -22,6 +22,9 @@ class StaticSnapshotTests(unittest.TestCase):
         villa=(output/'stays/aluva-villa/index.html').read_text(encoding='utf-8')
         self.assertIn('this static preview does not save booking requests',villa)
         self.assertIn('src="/Britsmaid-Demo-website/assets/booking.js"',villa)
+        with baseline.cms.app.app_context():prop=next(p for p in baseline.cms.property_rows() if p['slug']=='aluva-villa')
+        alias=baseline.cms.public_photo_url(prop,prop['photos'][0])
+        self.assertTrue((output/alias.lstrip('/')).is_file())
         for name in ['admin.js','admin-operations.js','admin.css']:
             self.assertFalse((output/'assets'/name).exists())
         for name in ['admin','feedback','.data']:

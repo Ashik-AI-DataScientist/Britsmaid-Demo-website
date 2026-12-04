@@ -68,7 +68,7 @@ LOGIN_DUMMY_HASH=generate_password_hash(secrets.token_urlsafe(32))
 DEFAULT_SETTINGS = dict(site_name='Britsmaid', site_url='', hero_title='Exceptional homes.', hero_emphasis='Expertly cared for.',
     hero_intro='End-to-end hosting and property care across Kerala, from apartments and villas to farm stays and resorts. Trained teams on the ground. Live income, bookings and payout reporting in your owner app.',
     hero_image='/assets/villa-exterior.jpg', whatsapp='919495392697', email='contact@britsmaid.in', phone='+91 94953 92697',
-    home_seo_title='Property & Holiday Home Management Kerala | Britsmaid', home_seo_description='End-to-end property management in Kerala for apartments, villas, houses, farm stays and resorts. Cleaning, linen, pool care and live owner reporting.',ga_measurement_id=os.environ.get('BRITSMAID_GA_MEASUREMENT_ID','').strip())
+    home_seo_title='Property & Airbnb Management in Kerala | Britsmaid', home_seo_description='End-to-end property management in Kerala for local and NRI homeowners. Guest hosting, housekeeping, maintenance coordination and live owner reporting.',ga_measurement_id=os.environ.get('BRITSMAID_GA_MEASUREMENT_ID','').strip())
 if DEFAULT_SETTINGS['ga_measurement_id'] and not re.fullmatch(r'G-[A-Z0-9]{6,20}',DEFAULT_SETTINGS['ga_measurement_id']):
     raise RuntimeError('BRITSMAID_GA_MEASUREMENT_ID must be a valid GA4 Measurement ID.')
 
@@ -89,6 +89,9 @@ def close_db(error=None):
 
 def settings():
     result={**DEFAULT_SETTINGS, **{r['key']:json.loads(r['value']) for r in db().execute('SELECT * FROM settings')}}
+    owner_previous={'home_seo_title':'Property & Holiday Home Management Kerala | Britsmaid','home_seo_description':'End-to-end property management in Kerala for apartments, villas, houses, farm stays and resorts. Cleaning, linen, pool care and live owner reporting.'}
+    for key,value in owner_previous.items():
+        if result.get(key)==value:result[key]=DEFAULT_SETTINGS[key]
     # Upgrade only the known old starter copy, never replace owner-written content.
     legacy={'hero_intro':'UK-standard hospitality management for villas and holiday homes across Kerala — guest bookings, upkeep and reporting, handled end to end.',
             'home_seo_title':'Britsmaid — Villas & Property Management in Kerala',
@@ -200,6 +203,14 @@ def property_rows(include_drafts=False):
         p=json.loads(r['data']);p['version']=r['version'];p['updated_at']=r['updated_at']
         if include_drafts or p['status']=='published': rows.append(p)
     return sorted(rows,key=lambda p:(not p.get('featured'),p.get('name','')))
+
+def public_photo_url(p,photo):
+    # A readable public alias leaves the stored CMS filename and original URL intact.
+    label=re.sub(r'[^a-z0-9]+','-',(photo.get('alt') or p['name']).lower()).strip('-')[:85].rstrip('-') or p['slug']
+    key=hashlib.sha256(photo['url'].encode()).hexdigest()[:16]
+    return '/property-photos/'+p['slug']+'/'+label+'-'+key+'.webp'
+
+app.jinja_env.globals['public_photo_url']=public_photo_url
 
 def reviews_for(property_id=None, all_reviews=False):
     result=[]
@@ -407,8 +418,25 @@ def media(filename):
 
 @app.get('/assets/<path:filename>')
 def assets(filename):
+    descriptive={'interior.jpg':'holiday-home-living-space.jpg','villa-exterior.jpg':'premium-villa-with-pool.jpg'}
+    if filename in descriptive:return redirect('/assets/'+descriptive[filename],code=301)
     if filename.split('/')[0] in ('Aluva_Nest_Global_Villa','Kumbalangi_Villa'): abort(404)
     return send_from_directory(ROOT/'assets',filename)
+
+@app.get('/property-photos/<slug>/<filename>')
+def property_photo(slug,filename):
+    p=next((p for p in property_rows() if p['slug']==slug),None)
+    if not p:abort(404)
+    match=re.fullmatch(r'[a-z0-9-]+-([a-f0-9]{16})\.webp',filename)
+    if not match:abort(404)
+    photo=next((x for x in p['photos'] if hashlib.sha256(x['url'].encode()).hexdigest()[:16]==match[1]),None)
+    if not photo:abort(404)
+    canonical=public_photo_url(p,photo)
+    if canonical.rsplit('/',1)[-1]!=filename:return redirect(canonical,code=301)
+    original=media_url(photo['url'])
+    if original.startswith('/media/'):
+        return send_from_directory(DATA/'uploads',original.rsplit('/',1)[-1],mimetype='image/webp',max_age=86400)
+    return send_from_directory(ROOT/'assets',original.removeprefix('/assets/'),max_age=86400)
 
 def description_blocks(value):
     blocks=[];paragraph=[]
@@ -456,6 +484,7 @@ def contacts(source,s):
     header,footer=shell_parts()
     source=re.sub(r'<header>.*?</header>',lambda m:header,source,count=1,flags=re.S)
     source=re.sub(r'<footer\b.*?</footer>',lambda m:footer,source,count=1,flags=re.S)
+    source=source.replace('/assets/interior.jpg','/assets/holiday-home-living-space.jpg').replace('/assets/villa-exterior.jpg','/assets/premium-villa-with-pool.jpg')
     source=re.sub(r'(<body\b[^>]*>)',r'\1<a class="skip-link" href="#main-content">Skip to content</a>',source,count=1)
     if '<main' not in source:
         source=source.replace('</header>','</header><main id="main-content">',1).replace('<footer','</main><footer',1)
@@ -500,7 +529,7 @@ def render_public(name):
         if canonical:
             schema['@graph'][0]['url']=canonical
             schema['@graph'].append(breadcrumbs(base,[('Home','/'),(page['service_name'],'/'+name)]))
-        return contacts(root_paths(seo_document(source,page['title'],page['description'],canonical,base+'/assets/interior.jpg' if base else '',schema)),s)
+        return contacts(root_paths(seo_document(source,page['title'],page['description'],canonical,base+page.get('hero_image','/assets/interior.jpg') if base else '',schema)),s)
     source=(ROOT/'pages'/name).read_text(encoding='utf-8')
     if name=='partner-with-us.html':
         source=source.replace('<section id="enquiry">',render_template('owner-platform.html')+'<section id="enquiry">',1)
@@ -547,14 +576,14 @@ def villa(slug):
     quick_whatsapp='https://wa.me/'+s['whatsapp']+'?'+urlencode({'text':quick_message})
     source=render_template('villa.html',p=p,header=header,footer=footer,blocks=property_blocks(p),reviews=reviews,quick_whatsapp=quick_whatsapp,property_url=canonical)
     schema={'@context':'https://schema.org','@type':'LodgingBusiness','name':p['name'],'description':p['summary'],'numberOfRooms':p['bedrooms'],'telephone':s['phone'],'address':{'@type':'PostalAddress','addressLocality':p['location'],'addressRegion':'Kerala','addressCountry':'IN'},'containsPlace':{'@type':'Accommodation','numberOfBedrooms':p['bedrooms'],'numberOfBathroomsTotal':p['bathrooms'],'occupancy':{'@type':'QuantitativeValue','value':p['guests']}}}
-    if base: schema.update(url=canonical,image=[base+x['url'] for x in p['photos']])
+    if base: schema.update(url=canonical,image=[base+public_photo_url(p,x) for x in p['photos']])
     if canonical:schema={'@context':'https://schema.org','@graph':[schema,breadcrumbs(base,[('Home','/'),('Our homes','/stay.html'),(p['name'],'/stays/'+slug)])]}
     title=p.get('seo_title') or p['name']+' | '+str(p['bedrooms'])+' Bedroom Villa | Britsmaid'
     description=p.get('seo_description') or f"{p['bedrooms']}-bedroom private villa in {p['location']} for up to {p['guests']} guests. View real photos and amenities, then enquire on WhatsApp for your dates."
     starter=PROPERTY_META.get(slug,{})
     if title==starter.get('legacy_title'):title=starter['title']
     if description==starter.get('legacy_description'):description=starter['description']
-    source=seo_document(source,title,description,canonical,base+p['photos'][0]['url'] if base and p['photos'] else '',schema)
+    source=seo_document(source,title,description,canonical,base+public_photo_url(p,p['photos'][0]) if base and p['photos'] else '',schema)
     return contacts(root_paths(source),s)
 
 @app.get('/<name>.html')
@@ -576,7 +605,7 @@ def sitemap():
     items=''.join('<url><loc>'+html.escape(base+p)+'</loc></url>' for p in paths) if base else ''
     if base:
         for p in props:
-            images=''.join('<image:image><image:loc>'+html.escape(base+photo['url'])+'</image:loc></image:image>' for photo in p['photos'])
+            images=''.join('<image:image><image:loc>'+html.escape(base+public_photo_url(p,photo))+'</image:loc></image:image>' for photo in p['photos'])
             items+='<url><loc>'+html.escape(base+'/stays/'+p['slug'])+'</loc><lastmod>'+html.escape(p['updated_at'])+'</lastmod>'+images+'</url>'
     return app.response_class('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">'+items+'</urlset>',mimetype='application/xml')
 

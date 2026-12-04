@@ -60,11 +60,11 @@ SERVICE_PAGES = {
         ],
     },
     'short-term-rental-management.html': {
-        'title': 'Short Term Rental Management Kerala | Britsmaid',
-        'description': 'Short-term rental and holiday home management across Kerala. Cleaning, linen, pool care, maintenance coordination and live financial reporting for owners.',
+        'title': 'Short-Term & Daily Rental Management Kerala | Britsmaid',
+        'description': 'Short-term and daily rental management in Kerala for apartments, villas, houses and resorts. Guest bookings, housekeeping, maintenance and live owner reporting.',
         'eyebrow': 'SHORT TERM RENTAL MANAGEMENT IN KERALA',
         'heading': 'Ready for every stay. Looked after between them.',
-        'intro': 'End-to-end short-term rental and holiday home management across Kerala. From apartments and independent houses to villas, farm stays and resorts, we handle guest hospitality and property care with live reporting for owners.',
+        'intro': 'End-to-end short-term and daily rental management across Kerala. From apartments and independent houses to villas, farm stays and resorts, we handle guest bookings, hospitality and property care with live reporting for owners.',
         'service_name': 'Short-term rental management in Kerala',
         'sections': [
             ('Prepare the home before promoting it', 'Good short-term rental management starts with the basics: comfortable rooms, working facilities, clear guest information and reliable local support. We discuss furnishing, access, housekeeping and maintenance needs as part of the assessment, rather than treating every home as the same product.'),
@@ -78,9 +78,39 @@ SERVICE_PAGES = {
         ],
         'faqs': [
             ('What properties do you manage for short stays?', 'Apartments, villas, independent houses, farm stays, resorts and holiday homes. We assess the location, condition, room count, amenities and operational needs before preparing the management proposal.'),
+            ('Do you provide daily rental management in Kerala?', 'Yes. We manage homes offered for short guest stays, often described as daily rentals, vacation rentals or holiday homes. Our end-to-end service brings booking coordination, guest communication, housekeeping, linen changes, supplies and maintenance coordination together, with live owner reporting. The plan is tailored to the property and its operating requirements.'),
             ('Can I use the property myself?', 'Tell us about your own planned stays. Owner-use dates need to be blocked in the shared booking calendar and reflected across the agreed booking channels.'),
             ('Is the calculator a guaranteed monthly return?', 'No. It is an indicative gross booking-revenue scenario. A tailored proposal considers the property and local market, and explains the relevant operating costs and assumptions.'),
             ('Can guests enquire directly with Britsmaid?', 'Yes. Guests can view our published villas and send their dates and requests by WhatsApp. Our team confirms availability, the quote and booking terms before a reservation is agreed.'),
+        ],
+    },
+    'nri-property-management-kerala.html': {
+        'title': 'NRI Property Management in Kerala | Britsmaid',
+        'description': 'Manage your Kerala home from abroad. End-to-end property care, guest hosting, live income reports and 28 days of owner use each year with Britsmaid.',
+        'eyebrow': 'YOUR KERALA HOME. CARED FOR WHILE YOU ARE ABROAD.',
+        'heading': 'A home to earn from. A home to return to.',
+        'service_name': 'NRI property management in Kerala',
+        'hero_image': '/assets/kerala-homecoming-1200.webp',
+        'hero_alt': 'A sunlit Kerala-style veranda and tropical garden, illustrating a welcoming homecoming',
+        'intro': 'Living abroad should not mean losing touch with your home in Kerala. Britsmaid brings short-term rental hosting and everyday property care together, with trained local teams and live owner reporting. Earn from guest stays while keeping 28 days of owner use each year for your own return.',
+        'sections': [
+            ('One local team to look after the details', 'From preparing your home for guests to the work after checkout, we coordinate bookings, guest communication, housekeeping, cleaning supplies and linen changes. Pool and amenity care, property checks and maintenance coordination are included within the management plan agreed for your home.'),
+            ('A clear view from wherever you live', 'Our branded owner app brings property status, booking history and the synchronised calendar together. View income, additional revenue, taxes, other charges and payout details day by day. Before-and-after photo updates following each checkout help you see the care being delivered.'),
+            ('Your own home, ready for your return', 'Enjoy 28 days of owner use each year. Arrange your dates with our team so we can plan availability and prepare your home with cleaning, fresh linen and amenity checks. Notice requirements, dates and any preparation or utility charges are confirmed in your management agreement.'),
+            ('A plan for your property in Kerala', 'We manage apartments, villas, independent houses, farm stays, resorts and holiday homes across Kerala, including Kochi, Trivandrum, Thrissur, Calicut and Alleppey. Share the location, furnishing, room count and amenities so we can assess the property and prepare an individual proposal.'),
+        ],
+        'services': [
+            ('Guest hosting and daily rentals', 'Listing presentation, guest enquiries, booking coordination and guest communication as part of one end-to-end service.'),
+            ('Housekeeping and property upkeep', 'Trained local teams handle cleaning, linen, supplies, pool and amenity care, with maintenance work coordinated as agreed.'),
+            ('Live owner reporting', 'Follow bookings, income, taxes, charges and payout details, with checkout photo updates through the Britsmaid app.'),
+            ('28 days for your homecoming', 'Plan your annual owner-use stays with our team and arrive at a home prepared for your visit.'),
+        ],
+        'faqs': [
+            ('Can you manage my Kerala property while I live abroad?', 'Yes. We provide end-to-end management for NRI homeowners, combining guest hosting and on-ground property care with access to our owner app. Share your property details and we will discuss the operational requirements and management agreement.'),
+            ('Can I stay in my own home when I visit Kerala?', 'Yes. Owners have a 28-day annual owner-use allowance. Coordinate dates with our team in advance. Notice requirements, date arrangements and preparation or utility charges are agreed in your management agreement.'),
+            ('How will I see bookings, income and maintenance updates?', 'The owner app shows property status, booking history, the synchronised calendar, live income, additional revenue, taxes, charges and payout details. Before-and-after photos following checkout provide a record of cleaning. Our team coordinates maintenance and keeps you informed.'),
+            ('Can you assess a vacant home for short-term rentals?', 'Yes. Tell us where the property is, its current condition, bedrooms, furnishing and amenities. We will discuss readiness and the preparation needed before proposing a management plan. Expected income depends on the property and local market.'),
+            ('How much does NRI property management cost?', 'Services and commercial terms are agreed individually. We prepare a tailored proposal covering responsibilities and costs rather than advertising a fixed commission percentage or guaranteed return.'),
         ],
     },
 }
@@ -91,7 +121,7 @@ PAGE_META = {
     'sell-your-property.html': ('Sell Your Property in Kerala | Britsmaid', 'Share your Kerala property details, ownership status and selling plans with Britsmaid. Speak to our team about a tailored property sales enquiry.'),
 }
 
-PUBLIC_PAGES = ('stay', 'property-management', 'airbnb-management', 'short-term-rental-management', 'partner-with-us', 'sell-your-property', 'privacy-policy', 'terms', 'cookie-policy')
+PUBLIC_PAGES = ('stay', 'property-management', 'airbnb-management', 'short-term-rental-management', 'nri-property-management-kerala', 'partner-with-us', 'sell-your-property', 'privacy-policy', 'terms', 'cookie-policy')
 
 PROPERTY_META = {
     'aluva-villa': {

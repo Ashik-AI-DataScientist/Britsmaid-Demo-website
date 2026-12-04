@@ -20,7 +20,7 @@ def export(base_path):
     output=ROOT/'dist'/datetime.now().strftime('public-%Y%m%d-%H%M%S-%f')
     output.mkdir(parents=True)
     with cms.app.app_context(): props=cms.property_rows()
-    paths=['/','/stay.html','/property-management.html','/airbnb-management.html','/short-term-rental-management.html','/partner-with-us.html','/sell-your-property.html','/privacy-policy.html','/cookie-policy.html','/terms.html']+['/stays/'+p['slug'] for p in props]
+    paths=['/','/stay.html','/property-management.html','/airbnb-management.html','/short-term-rental-management.html','/nri-property-management-kerala.html','/partner-with-us.html','/sell-your-property.html','/privacy-policy.html','/cookie-policy.html','/terms.html']+['/stays/'+p['slug'] for p in props]
     with cms.app.test_client() as client:
         for path in paths:
             response=client.get(path)
@@ -53,6 +53,8 @@ def export(base_path):
             p.write_text(s,encoding='utf-8')
         (output/'robots.txt').write_text('User-agent: *\nDisallow: /\n',encoding='utf-8')
     (output/'.nojekyll').touch()
+    from cms.public_images import export_property_images
+    export_property_images(cms,props,output)
     shutil.copytree(ROOT/'assets',output/'assets',ignore=shutil.ignore_patterns('Aluva_Nest_Global_Villa','Kumbalangi_Villa','admin*.js','admin.css'))
     public_media={photo['url'] for p in props for photo in p['photos'] if photo['url'].startswith('/media/')}
     with cms.app.app_context():hero=cms.settings()['hero_image']

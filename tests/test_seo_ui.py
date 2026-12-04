@@ -14,12 +14,35 @@ class Elements(HTMLParser):
     def handle_starttag(self,tag,attrs):self.tags.append((tag,dict(attrs)))
 
 class SearchAndUI(unittest.TestCase):
+    def test_readable_property_photos_preserve_originals_and_reject_unlisted_files(self):
+        with cms.app.app_context():p=cms.property_rows()[0]
+        photo=p['photos'][0];alias=cms.public_photo_url(p,photo)
+        self.assertIn('/property-photos/'+p['slug']+'/',alias)
+        aliased=self.client.get(alias);original=self.client.get(photo['url'],follow_redirects=True)
+        self.assertEqual(aliased.status_code,200)
+        self.assertEqual(aliased.data,original.data)
+        aliased.close();original.close()
+        self.assertIn(alias,self.client.get('/stays/'+p['slug']).text)
+        self.assertEqual(self.client.get('/property-photos/'+p['slug']+'/private-id.webp').status_code,404)
+        self.assertEqual(self.client.get(alias.replace(p['slug'],'unpublished-property',1)).status_code,404)
+        for old,new in [('interior.jpg','holiday-home-living-space.jpg'),('villa-exterior.jpg','premium-villa-with-pool.jpg')]:
+            response=self.client.get('/assets/'+old)
+            self.assertEqual(response.status_code,301)
+            self.assertEqual(response.headers['Location'],'/assets/'+new)
+            response=self.client.get(response.headers['Location']);self.assertEqual(response.status_code,200);response.close()
+    def test_daily_rental_search_intent_has_content_and_internal_link(self):
+        page=self.client.get('/short-term-rental-management.html').text
+        self.assertIn('Daily Rental Management Kerala',page)
+        self.assertIn('Do you provide daily rental management in Kerala?',page)
+        self.assertIn('daily rental management',self.client.get('/').text)
+        self.assertIn('Short-term &amp; daily rentals',self.client.get('/').text)
+
     def test_owner_homecoming_is_concise_linked_and_scoped_to_management(self):
         home=self.client.get('/').text
         self.assertEqual(home.count('id="owner-use"'),1)
         self.assertLess(home.index('id="owner-use"'),home.index('id="stay"'))
         self.assertIn('28 days of owner use each year',home)
-        self.assertIn('href="/property-management.html#owner-use"',home)
+        self.assertIn('href="/nri-property-management-kerala.html"',home)
         management=self.client.get('/property-management.html').text
         self.assertIn('id="owner-use"',management)
         self.assertIn('Can I stay in my own home when I return to Kerala?',management)
@@ -28,6 +51,15 @@ class SearchAndUI(unittest.TestCase):
         self.assertIn('NRI Owners',management)
         self.assertIn('sizes="(max-width: 760px) 100vw, 48vw"',home)
         self.assertIn('Homecoming inspiration',home)
+    def test_nri_page_prioritises_owner_questions_and_proposals(self):
+        self.origin()
+        source=self.client.get('/nri-property-management-kerala.html').text
+        self.assertIn('NRI property management in Kerala',source)
+        self.assertIn('28 days of owner use',source)
+        self.assertIn('Can you assess a vacant home for short-term rentals?',source)
+        self.assertIn('Get my tailored proposal',source)
+        self.assertIn('https://britsmaid.example/nri-property-management-kerala.html',source)
+        self.assertIn('/nri-property-management-kerala.html',self.client.get('/sitemap.xml').text)
 
     def test_card_highlights_and_calculator_word_spacing(self):
         property_data = dict(slug='features-test', name='Feature test', location='Kerala',

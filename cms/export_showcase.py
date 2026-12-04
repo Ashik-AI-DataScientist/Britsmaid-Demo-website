@@ -38,7 +38,7 @@ def export(base='/Britsmaid-Demo-website'):
         from crm import calculate,STAGES
         lead=dict(id='LEAD-DEMO-SAMPLE',kind='proposal',stage='new',assigned_to='',follow_up='',version=1,created_at=stamp,updated_at=stamp,data=dict(answers=answers,source_page='/partner-with-us.html',estimate=calculate(answers)),history=[dict(actor='Public showcase',action='Sample lead',note='Fictional record for demonstrating the CRM.',created_at=stamp)])
         seed=dict(version=now.isoformat(),receipts={},stages=STAGES,content=dict(properties=props,reviews=[],settings=settings,media=[],activity=[]),leads=[lead],operations=dict(bookings=[booking],calendars=[dict(property_id=p['id'],feeds=[],summary=dict(feed_count=0,configured=False,needs_review=False),export_url='Showcase only · connect after backend deployment',preview=True) for p in props]))
-        paths=['/','/stay.html','/property-management.html','/airbnb-management.html','/short-term-rental-management.html','/partner-with-us.html','/sell-your-property.html','/privacy-policy.html','/cookie-policy.html','/terms.html','/feedback']+['/stays/'+p['slug'] for p in props]
+        paths=['/','/stay.html','/property-management.html','/airbnb-management.html','/short-term-rental-management.html','/nri-property-management-kerala.html','/partner-with-us.html','/sell-your-property.html','/privacy-policy.html','/cookie-policy.html','/terms.html','/feedback']+['/stays/'+p['slug'] for p in props]
         def write(path,source):
             adapter='<link rel="stylesheet" href="/assets/showcase.css"><script src="/assets/showcase-data.js"></script><script src="/assets/showcase.js"></script>' if path=='/admin' else '<script src="/assets/contact-site.js"></script>'
             source=source.replace('</head>','<meta name="robots" content="noindex,nofollow">'+adapter+'</head>')
@@ -64,6 +64,8 @@ def export(base='/Britsmaid-Demo-website'):
             write('/admin',render_template('admin.html',csrf='public-showcase-not-a-live-session',email='Public showcase · no sign-in'))
         for name,slug in [('aluva-villa.html','aluva-villa'),('kumbalangi-villa.html','kumbalangi-villa'),('property-detail.html','aluva-villa')]:shutil.copy2(output/'stays'/slug/'index.html',output/name)
         shutil.copytree(ROOT/'assets',output/'assets',dirs_exist_ok=True,ignore=shutil.ignore_patterns('Aluva_Nest_Global_Villa','Kumbalangi_Villa'))
+        from cms.public_images import export_property_images
+        export_property_images(cms,props,output)
         (output/'assets/showcase-data.js').write_text('window.BritsmaidShowcaseSeed='+json.dumps(convert(seed),ensure_ascii=False).replace('<','\\u003c')+';',encoding='utf8')
         (output/'.nojekyll').touch();(output/'robots.txt').write_text('User-agent: *\nDisallow: /\n',encoding='utf8')
     print('Public showcase built in docs/. Only approved seed properties and clearly fictional sample leads/bookings are included; no real database or credentials were read.')
