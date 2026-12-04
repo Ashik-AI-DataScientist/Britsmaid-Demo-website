@@ -514,6 +514,7 @@ def render_public(name):
             options=''.join('<option value="'+html.escape(p['location'],quote=True)+'">'+html.escape(p['location'])+'</option>' for p in {p['location']:p for p in props}.values())
             source=re.sub(r'(<select id="f-location">).*?</select>',lambda m:m[1]+'<option value="">All locations</option>'+options+'</select>',source,flags=re.S)
         if name=='index.html':
+            source=source.replace('<section id="stay">',render_template('owner-homecoming.html',detailed=False)+'<section id="stay">',1)
             source=source.replace('Exceptional homes.',html.escape(s['hero_title'])).replace('Expertly cared for.',html.escape(s['hero_emphasis'])).replace(DEFAULT_SETTINGS['hero_intro'],html.escape(s['hero_intro']))
             source=source.replace('<section class="hero home-hero no-border">','<section class="hero home-hero no-border" style="--hero-photo:url(\''+html.escape(s['hero_image'],quote=True)+'\')">')
             review_section=render_template('reviews.html',reviews=public_reviews[:6],properties=props)

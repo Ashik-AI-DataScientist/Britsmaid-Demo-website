@@ -14,6 +14,21 @@ class Elements(HTMLParser):
     def handle_starttag(self,tag,attrs):self.tags.append((tag,dict(attrs)))
 
 class SearchAndUI(unittest.TestCase):
+    def test_owner_homecoming_is_concise_linked_and_scoped_to_management(self):
+        home=self.client.get('/').text
+        self.assertEqual(home.count('id="owner-use"'),1)
+        self.assertLess(home.index('id="owner-use"'),home.index('id="stay"'))
+        self.assertIn('28 days of owner use each year',home)
+        self.assertIn('href="/property-management.html#owner-use"',home)
+        management=self.client.get('/property-management.html').text
+        self.assertIn('id="owner-use"',management)
+        self.assertIn('Can I stay in my own home when I return to Kerala?',management)
+        self.assertIn('preparation or utility charges',management)
+        self.assertNotIn('id="owner-use"',self.client.get('/airbnb-management.html').text)
+        self.assertIn('NRI Owners',management)
+        self.assertIn('sizes="(max-width: 760px) 100vw, 48vw"',home)
+        self.assertIn('Homecoming inspiration',home)
+
     def test_card_highlights_and_calculator_word_spacing(self):
         property_data = dict(slug='features-test', name='Feature test', location='Kerala',
                              bedrooms=4, guests=8, bathrooms=4, photos=[],

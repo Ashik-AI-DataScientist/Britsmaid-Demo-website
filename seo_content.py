@@ -1,8 +1,8 @@
 """Public search content. No invented locations, ratings, prices or business addresses."""
 SERVICE_PAGES = {
     'property-management.html': {
-        'title': 'Property Management in Kerala | Britsmaid',
-        'description': 'End-to-end property management across Kerala for villas, apartments, houses, farm stays and resorts. Trained teams, property care and live owner reporting.',
+        'title': 'Property Management Kerala for Local & NRI Owners | Britsmaid',
+        'description': 'NRI property management in Kerala with 28 days of owner use each year. End-to-end hosting, cleaning, maintenance coordination and live owner reporting.',
         'eyebrow': 'FOR PROPERTY OWNERS IN KERALA',
         'heading': 'Every stay handled. Every detail in view.',
         'intro': 'End-to-end property management across Kerala for apartments, villas, independent houses, farm stays and resorts. We handle hosting and day-to-day care, while you follow your property, income and payouts through the Britsmaid owner app.',
@@ -26,7 +26,8 @@ SERVICE_PAGES = {
             ('Can you manage an Airbnb or Booking.com listing?', 'We can discuss listing support, guest communication and operations for your existing listing, alongside the booking channels agreed for the property. See our Airbnb management service for the specific workflow.'),
             ('How are fees and the agreement decided?', 'The scope, property requirements and responsibilities are discussed individually. We provide a tailored proposal rather than advertising a fixed commission percentage.'),
             ('Which property types do you manage?', 'We manage apartments, villas, independent houses, farm stays, resorts and holiday homes. Share your location, room count and amenities so we can prepare a management plan for your property.'),
-            ('Do you offer NRI property management in Kerala?', 'Yes. Owners living outside Kerala or abroad can follow property status, bookings, the synchronised calendar, live financial reports and checkout photo updates through the Britsmaid app while our local teams manage day-to-day operations.'),
+            ('Do you offer NRI property management in Kerala?', 'Yes. We manage your Kerala home while you live abroad, with 28 days of owner use each year. Follow property status, bookings, the synchronised calendar, live financial reports and checkout photo updates through the Britsmaid app.'),
+            ('Can I stay in my own home when I return to Kerala?', 'Yes. The 28-day annual owner-use allowance lets you plan stays in your own home. Coordinate your dates with our team so we can plan availability and arrival preparation. Notice requirements, date arrangements and any preparation or utility charges are set out in your management agreement.'),
             ('Do you provide resort and farm stay management in Kerala?', 'Yes. We manage resorts and farm stays as well as apartments, independent houses and villas. Hosting, cleaning, linen, supplies, pool and amenity care, maintenance coordination and owner reporting are planned around the property.'),
             ('What can I see in the owner app?', 'Property status, bookings, the synchronised calendar, live income, additional revenue, taxes, other charges and day-by-day payout details. Before-and-after cleaning photographs are shared following every checkout.'),
             ('Do you manage cleaning supplies, linen and pools?', 'Yes. Our service includes cleaning, cleaning-product supplies, linen changes, pool and amenity care, and maintenance coordination. Your proposal sets out the scope and arrangements for your property.'),
