@@ -119,6 +119,21 @@ class OperationsTests(unittest.TestCase):
         self.assertNotIn('secret url',self.client.get('/admin/api/operations').text)
         with patch.object(ops,'fetch_ics',return_value=b'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n'):self.assertEqual(self.post('/admin/api/calendars/sync',{'id':feed}).status_code,200)
         self.assertEqual(len(self.guest.get('/api/availability/aluva-villa').json['blocks']),0)
+
+    def test_calendar_import_is_scoped_to_assigned_property(self):
+        feed=self.feed();booking=self.booking(offset=60)
+        with patch.object(ops,'fetch_ics',return_value=ics(booking['check_in'],booking['check_out'])):
+            self.assertEqual(self.post('/admin/api/calendars/sync',{'id':feed}).status_code,200)
+        self.assertEqual(len(self.guest.get('/api/availability/aluva-villa').json['blocks']),1)
+        self.assertEqual(self.guest.get('/api/availability/kumbalangi-villa').json['blocks'],[])
+        calendars=self.client.get('/admin/api/operations').json['calendars']
+        saved=next(f for c in calendars for f in c['feeds'] if f['id']==feed)
+        moved={**saved,'property_id':'kumbalangi-villa','enabled':True}
+        self.assertEqual(self.post('/admin/api/calendars',moved).status_code,400)
+        self.assertEqual(self.guest.get('/api/availability/kumbalangi-villa').json['blocks'],[])
+        disabled={**saved,'enabled':False}
+        self.assertEqual(self.post('/admin/api/calendars',disabled).status_code,200)
+        self.assertEqual(self.guest.get('/api/availability/aluva-villa').json['blocks'],[])
     def test_export_direct_only_no_private_details(self):
         identifier=self.public('/api/bookings',self.booking()).json['reference'];self.confirm(identifier)
         feed=self.feed();d=self.booking(offset=70)
