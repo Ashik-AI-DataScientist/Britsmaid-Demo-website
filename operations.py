@@ -16,7 +16,8 @@ import time
 import uuid
 from pathlib import Path
 from datetime import date, datetime, timedelta, timezone
-from urllib.parse import urlparse
+from urllib.parse import urlparse,urljoin
+from urllib.error import HTTPError
 from urllib.request import Request, build_opener, HTTPRedirectHandler, HTTPSHandler, ProxyHandler
 from zoneinfo import ZoneInfo
 from flask import abort, jsonify, request, session, render_template
@@ -25,7 +26,8 @@ import recurring_ical_events
 
 INDIA=ZoneInfo('Asia/Kolkata')
 SYNC_MINUTES=15
-ALLOWED_OTA_HOSTS=('airbnb.com','booking.com','vrbo.com','homeaway.com','lodgify.com','smoobu.com','guesty.com')
+OTA_PROVIDERS={'Airbnb':('airbnb.com','airbnb.co.in'),'Booking.com':('booking.com',),'MakeMyTrip':('makemytrip.com',),'Vrbo':('vrbo.com','homeaway.com')}
+ALLOWED_OTA_HOSTS=tuple(host for hosts in OTA_PROVIDERS.values() for host in hosts)+('lodgify.com','smoobu.com','guesty.com')
 _sync_lock=threading.Lock()
 _worker_started=False
 
@@ -36,6 +38,10 @@ def parse_date(value):
         if not isinstance(value,str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}',value):raise ValueError()
         return date.fromisoformat(value)
     except (ValueError,TypeError):raise ValueError('Use a valid calendar date.')
+
+def feed_provider(url):
+    host=(urlparse(url).hostname or '').lower().rstrip('.')
+    return next((name for name,hosts in OTA_PROVIDERS.items() if any(host==root or host.endswith('.'+root) for root in hosts)),None)
 
 def validate_feed_url(url,resolve=True):
     if not isinstance(url,str) or len(url)>2000:raise ValueError('Enter a valid private iCal URL.')
@@ -86,14 +92,25 @@ class CalendarHTTPSHandler(HTTPSHandler):
         return self.do_open(CalendarHTTPSConnection,req,context=self._context)
 
 def fetch_ics(url):
-    # Only trusted OTA domains, public addresses and direct URLs. No private-network URLs or redirects.
-    validate_feed_url(url)
+    # Regional OTA links may redirect. Validate every hop and the socket's actual
+    # resolved address; never forward credentials or follow a different provider.
+    original=url;provider=feed_provider(url)
     opener=build_opener(ProxyHandler({}),NoRedirects(),CalendarHTTPSHandler())
-    with opener.open(Request(url,headers={'User-Agent':'BritsmaidCalendar/1.0','Accept':'text/calendar'}),timeout=12) as response:
-        if response.status!=200:raise ValueError('Calendar provider did not return a valid feed.')
-        raw=response.read(2_000_001)
-    if len(raw)>2_000_000:raise ValueError('Calendar feed exceeds the 2 MB import limit.')
-    return raw
+    for hop in range(4):
+        validate_feed_url(url)
+        if (provider and feed_provider(url)!=provider) or (not provider and urlparse(url).hostname!=urlparse(original).hostname):
+            raise ValueError('Calendar redirects must stay with the same trusted provider.')
+        try:
+            with opener.open(Request(url,headers={'User-Agent':'BritsmaidCalendar/1.0','Accept':'text/calendar'}),timeout=12) as response:
+                if response.status!=200:raise ValueError('Calendar provider did not return a valid feed.')
+                raw=response.read(2_000_001)
+            if len(raw)>2_000_000:raise ValueError('Calendar feed exceeds the 2 MB import limit.')
+            return raw
+        except HTTPError as error:
+            location=error.headers.get('Location');status=error.code;error.close()
+            if status not in (301,302,303,307,308) or not location or hop==3:
+                raise ValueError('Calendar provider could not supply a direct calendar feed.') from None
+            url=urljoin(url,location)
 
 def extract_blocks(raw,start=None,end=None):
     if not raw.lstrip().startswith(b'BEGIN:VCALENDAR'):raise ValueError('The address did not return an iCalendar feed.')
@@ -353,10 +370,14 @@ def install(app,db,admin_required,settings,properties,text,now,record,csrf,shell
         name=text(d.get('name',''),100);url=text(d.get('url',''),2000)
         if not name:raise ValueError('Name the calendar, such as Airbnb or Booking.com.')
         validate_feed_url(url,False)
+        if d.get('provider') and (not isinstance(d['provider'],str) or d['provider'] not in OTA_PROVIDERS):raise ValueError('Choose a supported calendar provider.')
+        if d.get('provider') and feed_provider(url)!=d['provider']:raise ValueError('This link does not belong to the selected OTA. Use its private calendar export link.')
         existing=db().execute('SELECT * FROM calendar_feeds WHERE id=?',(d.get('id'),)).fetchone() if d.get('id') else None
         if d.get('id') and not existing:abort(404)
         if existing and existing['property_id']!=pid:raise ValueError('Calendar property cannot be changed.')
         if not existing and db().execute('SELECT COUNT(*) FROM calendar_feeds WHERE property_id=?',(pid,)).fetchone()[0]>=10:raise ValueError('Use up to 10 calendar feeds per property.')
+        if not existing and db().execute('SELECT 1 FROM calendar_feeds WHERE property_id=? AND url=?',(pid,url)).fetchone():raise ValueError('This calendar is already connected to this property. Use its Edit or Sync now button.')
+        if db().execute('SELECT 1 FROM calendar_feeds WHERE property_id<>? AND url=?',(pid,url)).fetchone():raise ValueError('This exact calendar link belongs to another property in the studio. Copy the export link from the matching OTA listing.')
         if existing and d.get('version')!=existing['version']:return jsonify(error='This calendar changed. Reload and retry.'),409
         if existing and url!=existing['url']:raise ValueError('Disable this calendar and add a new feed to change its address; old blocked dates are retained until you do.')
         identifier=existing['id'] if existing else secrets.token_hex(12)

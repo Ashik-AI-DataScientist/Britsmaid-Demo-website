@@ -15,6 +15,46 @@ def ics(start,end,uid='ota-test'):
     return ('BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\nBEGIN:VEVENT\r\nUID:'+uid+'\r\nDTSTART;VALUE=DATE:'+start.replace('-','')+'\r\nDTEND;VALUE=DATE:'+end.replace('-','')+'\r\nSUMMARY:Private guest name must not be copied\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n').encode()
 
 class OperationsTests(unittest.TestCase):
+    def test_regional_ota_hosts_and_property_assignment(self):
+        for provider,host in [('Airbnb','www.airbnb.co.in'),('Booking.com','ical.booking.com'),('MakeMyTrip','www.makemytrip.com'),('Vrbo','www.vrbo.com')]:
+            url='https://'+host+'/calendar/test.ics?token=synthetic-only'
+            self.assertEqual(ops.validate_feed_url(url,False),url)
+            response=self.post('/admin/api/calendars',dict(property_id='aluva-villa',provider=provider,name=provider,url=url,enabled=True))
+            self.assertEqual(response.status_code,200,response.text)
+            self.assertEqual(self.post('/admin/api/calendars',dict(property_id='aluva-villa',provider=provider,name=provider,url=url)).status_code,400)
+            self.assertEqual(self.post('/admin/api/calendars',dict(property_id='kumbalangi-villa',provider=provider,name=provider,url=url)).status_code,400)
+            saved=next(f for c in self.client.get('/admin/api/operations').json['calendars'] for f in c['feeds'] if f['id']==response.json['id'])
+            self.assertEqual(saved['property_id'],'aluva-villa')
+        self.assertEqual(self.post('/admin/api/calendars',dict(property_id='aluva-villa',provider='Airbnb',name='Wrong OTA',url='https://booking.com/test.ics')).status_code,400)
+        self.assertEqual(self.post('/admin/api/calendars',dict(property_id='aluva-villa',provider=['Airbnb'],name='Wrong type',url='https://airbnb.com/test.ics')).status_code,400)
+        for host in ['airbnb.co.in.evil.invalid','evilairbnb.co.in','makemytrip.com.evil.invalid']:
+            with self.assertRaises(ValueError):ops.validate_feed_url('https://'+host+'/test.ics',False)
+
+    def test_calendar_redirects_stay_with_provider_and_public_hosts(self):
+        from urllib.error import HTTPError
+        start='https://www.airbnb.co.in/calendar/test.ics?token=synthetic'
+        def redirect(location):return HTTPError(start,302,'Found',{'Location':location},None)
+        response=MagicMock();response.__enter__.return_value=response;response.status=200;response.read.return_value=b'BEGIN:VCALENDAR\r\nEND:VCALENDAR'
+        opener=MagicMock();opener.open.side_effect=[redirect('https://www.airbnb.com/calendar/test.ics?token=synthetic'),response]
+        public=(socket.AF_INET,socket.SOCK_STREAM,6,'',('93.184.216.34',443))
+        with patch.object(ops,'build_opener',return_value=opener),patch.object(ops.socket,'getaddrinfo',return_value=[public]):
+            self.assertTrue(ops.fetch_ics(start).startswith(b'BEGIN:VCALENDAR'))
+            self.assertEqual(opener.open.call_count,2)
+        for target in ['http://www.airbnb.com/test.ics','https://127.0.0.1/test.ics','https://booking.com/test.ics','https://user:pass@airbnb.com/test.ics','https://airbnb.co.in.evil.invalid/test.ics']:
+            opener=MagicMock();opener.open.side_effect=[redirect(target)]
+            with patch.object(ops,'build_opener',return_value=opener),patch.object(ops.socket,'getaddrinfo',return_value=[public]):
+                with self.assertRaises(ValueError):ops.fetch_ics(start)
+                self.assertEqual(opener.open.call_count,1)
+        opener=MagicMock();opener.open.side_effect=redirect(start)
+        with patch.object(ops,'build_opener',return_value=opener),patch.object(ops.socket,'getaddrinfo',return_value=[public]):
+            with self.assertRaises(ValueError):ops.fetch_ics(start)
+            self.assertEqual(opener.open.call_count,4)
+        opener=MagicMock();opener.open.side_effect=redirect('https://private.airbnb.com/test.ics')
+        private=(socket.AF_INET,socket.SOCK_STREAM,6,'',('10.0.0.1',443))
+        with patch.object(ops,'build_opener',return_value=opener),patch.object(ops.socket,'getaddrinfo',side_effect=[[public],[private]]):
+            with self.assertRaises(ValueError):ops.fetch_ics(start)
+            self.assertEqual(opener.open.call_count,1)
+
     def test_calendar_socket_uses_only_validated_public_addresses(self):
         public=(socket.AF_INET,socket.SOCK_STREAM,6,'',('93.184.216.34',443))
         private=(socket.AF_INET,socket.SOCK_STREAM,6,'',('127.0.0.1',443))

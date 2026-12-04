@@ -1,0 +1,11 @@
+# Connect OTA calendars to the website
+
+Open https://britsmaid.in/admin → Calendars. Under the matching property, choose **Airbnb**, **Booking.com**, **MakeMyTrip** or **Vrbo**. The property is preselected and locked. Paste the private calendar export / iCal URL from that exact OTA listing, then save. An enabled new feed imports immediately; subsequent checks run every fifteen minutes. Use **Sync now** when needed and check the last successful import and unavailable-date count.
+
+Airbnb India links on `airbnb.co.in` are supported alongside `airbnb.com`. Booking.com and Vrbo feeds are supported. The MakeMyTrip option requires a private iCal export if its partner portal provides one; a public listing page, login page or downloaded booking spreadsheet will not sync. If the portal does not offer an export, obtain a supported calendar source from partner support before connecting it. No feed or API connection is implied by the presence of the button.
+
+Use one link per listing. The same link cannot be added twice to one property or assigned to another property. Feed URLs remain private in the authenticated studio. Previously connected feeds remain visible and editable. Their property and URL cannot be changed in place; safely disable an obsolete feed and add its replacement. Disabling a feed releases its imported blocks from website availability.
+
+Imports update website unavailable dates only. They do not send changes to OTAs. The existing website export remains under **Website iCal export · optional**, collapsed initially. Only use it if you want an OTA to import direct confirmed website bookings. Imported OTA blocks are not re-exported, avoiding calendar echo loops.
+
+Calendar fetching permits HTTPS on trusted provider domains, validates public DNS addresses at connection time, and follows at most three redirects within the same provider. Private-network addresses, lookalike domains, credentials in URLs, insecure redirects and cross-provider redirects are rejected. Failed imports retain the previous successful date blocks. iCal synchronisation is periodic and does not carry prices, payments or complete reservation details; check the platforms before confirming a guest booking.
