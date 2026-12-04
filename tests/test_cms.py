@@ -83,6 +83,21 @@ class ContentTests(unittest.TestCase):
         image.close()
         response=self.client.post('/admin/api/media',data={'alt':'bad','photo':(io.BytesIO(b'<svg></svg>'),'x.svg')},headers=self.headers)
         self.assertEqual(response.status_code,400)
+
+    def test_normal_photo_larger_than_multipart_buffer_uploads(self):
+        raw=io.BytesIO()
+        Image.frombytes('RGB',(400,400),os.urandom(400*400*3)).save(raw,'JPEG',quality=95)
+        self.assertGreater(raw.tell(),65536)
+        raw.seek(0)
+        response=self.client.post('/admin/api/media',data={'alt':'Synthetic upload regression image','photo':(raw,'normal-camera-photo.jpg')},headers=self.headers)
+        self.assertEqual(response.status_code,200,response.text)
+
+    def test_upload_limit_is_enforced_on_server(self):
+        raw=io.BytesIO(b'not-an-image'+b'0'*(12*1024*1024))
+        response=self.client.post('/admin/api/media',data={'alt':'Oversized synthetic file','photo':(raw,'oversized.jpg')},headers=self.headers)
+        self.assertEqual(response.status_code,413)
+        self.assertIn('12 MB',response.json['error'])
+        self.assertNotIn('Guest IDs',response.json['error'])
     def test_settings_and_seo(self):
         s=self.content()['settings'];s['site_url']='https://britsmaid.example';s['hero_title']='Thoughtfully managed.'
         self.assertEqual(self.post('/admin/api/settings',s).status_code,200)

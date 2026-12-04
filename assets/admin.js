@@ -3,7 +3,7 @@
   const $ = (s, root=document) => root.querySelector(s);
   const $$ = (s, root=document) => Array.from(root.querySelectorAll(s));
   const token = $('meta[name="csrf-token"]').content;
-  let content, currentPhotos=[], editorId=null, dirty=false;
+  let content, currentPhotos=[], editorId=null, dirty=false, uploading=false;
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const badge = status => `<span class="badge ${esc(status)}">${esc(status)}</span>`;
   const status = (message,error=false) => {$('#app-status').textContent=message;$('#app-status').classList.toggle('error',error);};
@@ -68,7 +68,7 @@
     for(const [k,v] of Object.entries(r)){if(form.elements[k]){if(form.elements[k].type==='checkbox')form.elements[k].checked=!!v;else form.elements[k].value=v??'';}}
     $('.editor-error',form).textContent='';dirty=false;$('#review-dialog').showModal();
   }
-  function closeDialog(dialog){if(dirty&&!confirm('Close without saving these changes?'))return;dialog.close();dirty=false;}
+  function closeDialog(dialog){if(uploading){$('.editor-error',dialog).textContent='Please wait for the photograph uploads to finish before closing.';return;}if(dirty&&!confirm('Close without saving these changes?'))return;dialog.close();dirty=false;}
   $$('.nav-item').forEach(button=>button.addEventListener('click',()=>tab(button.dataset.tab)));
   $$('[data-action="new-property"]').forEach(button=>button.addEventListener('click',()=>editProperty()));
   $('[data-action="show-properties"]').addEventListener('click',()=>tab('properties'));
@@ -88,17 +88,23 @@
     dirty=true;renderPhotos();
   });
   $('#attach-photo').addEventListener('click',()=>{const photo=mediaItems().find(x=>x.url===$('#property-photo-select').value);if(photo&&!currentPhotos.some(x=>x.url===photo.url)){currentPhotos.push({...photo});dirty=true;renderPhotos();}});
-  async function uploadFiles(files,alt,onPhoto){
+  async function uploadFiles(files,alt,onPhoto,onProgress){
+    const failures=[];let completed=0;
     for(const [i,file] of Array.from(files).entries()){
-      if(file.size>12*1024*1024)throw new Error(file.name+' is larger than 12 MB.');
-      const data=new FormData();data.set('photo',file);data.set('alt',`${alt}${files.length>1?' — photo '+(i+1):''}`.slice(0,220));
-      const photo=await api('/admin/api/media',data);content.media.unshift(photo);if(onPhoto)onPhoto(photo);
+      if(onProgress)onProgress('Preparing and uploading photograph '+(i+1)+' of '+files.length+'…');
+      try{
+        const prepared=await window.BritsmaidPhotoUpload.prepare(file);
+        const data=new FormData();data.set('photo',prepared);data.set('alt',`${alt}${files.length>1?' — photo '+(i+1):''}`.slice(0,220));
+        const photo=await api('/admin/api/media',data);content.media.unshift(photo);if(onPhoto)onPhoto(photo);completed++;
+      }catch(error){failures.push(error.message);}
     }
+    if(failures.length)throw new Error(completed+' of '+files.length+' photographs uploaded. Successful photographs are kept; retry only the failed files. '+failures.join(' '));
+    return completed;
   }
   $('#property-photo-upload').addEventListener('change',async e=>{
-    const input=e.target;input.disabled=true;$('#property-form [type="submit"]').disabled=true;$('.editor-error',$('#property-form')).textContent='Uploading photographs…';
-    try{await uploadFiles(input.files,$('#property-form').elements.name.value||'Property photograph',photo=>{currentPhotos.push(photo);dirty=true;renderPhotos();});libraryOptions();$('.editor-error',$('#property-form')).textContent='';}
-    catch(error){$('.editor-error',$('#property-form')).textContent=error.message;}finally{input.disabled=false;input.value='';$('#property-form [type="submit"]').disabled=false;}
+    const input=e.target;uploading=true;input.disabled=true;$('#property-form [type="submit"]').disabled=true;const feedback=$('.editor-error',$('#property-form'));feedback.textContent='Preparing photographs…';
+    try{const count=await uploadFiles(input.files,$('#property-form').elements.name.value||'Property photograph',photo=>{currentPhotos.push(photo);dirty=true;renderPhotos();},message=>feedback.textContent=message);feedback.textContent=count+' photographs uploaded. Click Save property to keep them attached to this home.';}
+    catch(error){feedback.textContent=error.message;}finally{libraryOptions();uploading=false;input.disabled=false;input.value='';$('#property-form [type="submit"]').disabled=false;}
   });
   async function saveForm(event,path,build){
     event.preventDefault();const form=event.target,button=$('[type="submit"]',form);button.disabled=true;
@@ -111,9 +117,9 @@
   $('#settings-form').addEventListener('submit',e=>saveForm(e,'/admin/api/settings',form=>Object.fromEntries(new FormData(form))));
   function previewSEO(){const form=$('#settings-form');$('#seo-preview').innerHTML=`<small>${esc(form.elements.site_url.value||'Your final website address')}</small><strong>${esc(form.elements.home_seo_title.value)}</strong><p>${esc(form.elements.home_seo_description.value)}</p>`;}
   $('#settings-form').addEventListener('input',previewSEO);
-  $('#media-upload').addEventListener('submit',async e=>{e.preventDefault();const form=e.target,button=$('button',form);button.disabled=true;status('Uploading and optimising photographs…');try{await uploadFiles(form.elements.photos.files,form.elements.alt.value);await reload();form.reset();status('Photographs added to your library. Attach them to a property when ready.');}catch(error){status(error.message,true);}finally{button.disabled=false;}});
+  $('#media-upload').addEventListener('submit',async e=>{e.preventDefault();const form=e.target,button=$('button',form);uploading=true;button.disabled=true;status('Uploading and optimising photographs…');try{await uploadFiles(form.elements.photos.files,form.elements.alt.value,null,message=>status(message));await reload();form.reset();status('Photographs added to your library. Attach them to a property when ready.');}catch(error){render();status(error.message,true);}finally{uploading=false;button.disabled=false;}});
   $('#password-form').addEventListener('submit',async e=>{e.preventDefault();const form=e.target,button=$('button',form);button.disabled=true;try{await api('/admin/api/password',Object.fromEntries(new FormData(form)));location.href='/admin/login';}catch(error){status(error.message,true);button.disabled=false;}});
-  window.addEventListener('beforeunload',event=>{if(dirty&&$$('dialog[open]').length){event.preventDefault();event.returnValue='';}});
+  window.addEventListener('beforeunload',event=>{if(uploading||(dirty&&$$('dialog[open]').length)){event.preventDefault();event.returnValue='';}});
   window.BritsmaidStudio={api,reload,status};
   reload().then(()=>{const requested=location.hash.slice(1);if(['overview','properties','reviews','bookings','calendars','media','crm','settings'].includes(requested))tab(requested);}).catch(error=>status(error.message,true));
 }());

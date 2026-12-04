@@ -26,6 +26,7 @@ from urllib.parse import urlparse
 from flask import Flask, abort, g, jsonify, redirect, render_template, render_template_string, request, send_from_directory, session, url_for
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.middleware.proxy_fix import ProxyFix
+from werkzeug.exceptions import RequestEntityTooLarge
 from PIL import Image, ImageOps, UnidentifiedImageError
 mimetypes.add_type('image/webp','.webp')
 mimetypes.add_type('text/css','.css')
@@ -56,7 +57,9 @@ if os.environ.get('BRITSMAID_TRUST_PROXY')=='1':
 app.config.update(SECRET_KEY=os.environ.get('SECRET_KEY') or secret_path.read_text().strip(), MAX_CONTENT_LENGTH=24*1024*1024,
                   SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax', SESSION_COOKIE_SECURE=PRODUCTION,
                   PERMANENT_SESSION_LIFETIME=timedelta(hours=8))
-app.config.update(MAX_FORM_MEMORY_SIZE=40000, MAX_FORM_PARTS=80)
+# Multipart parsing buffers 64 KiB even when file data is streamed to disk.
+# A lower form-memory cap rejects ordinary photos before upload() is reached.
+app.config.update(MAX_FORM_MEMORY_SIZE=512000, MAX_FORM_PARTS=80)
 if PRODUCTION:
     app.config['TRUSTED_HOSTS'] = [x.strip() for x in os.environ.get('BRITSMAID_ALLOWED_HOSTS','britsmaid.in,www.britsmaid.in').split(',') if x.strip()]
     if os.environ.get('RENDER_EXTERNAL_HOSTNAME'): app.config['TRUSTED_HOSTS'].append(os.environ['RENDER_EXTERNAL_HOSTNAME'])
@@ -254,6 +257,8 @@ def invalid(error):
 
 @app.errorhandler(413)
 def too_large(error):
+    if request.path=='/admin/api/media':
+        return jsonify(error='The photo upload exceeded the server limit. Use a JPEG, PNG or WebP photo; each uploaded file must be under 12 MB.'),413
     return jsonify(error='Upload is too large. Property photos: 12 MB each. Guest IDs: 2 MB each and under 24 MB total.'),413
 
 @app.get('/admin/login')
@@ -369,6 +374,9 @@ def password():
 def upload():
     photo=request.files.get('photo');alt=text(request.form.get('alt',''),220)
     if not photo or not alt: raise ValueError('Select a photo and enter descriptive alt text.')
+    photo.stream.seek(0,io.SEEK_END)
+    if photo.stream.tell()>12*1024*1024:raise RequestEntityTooLarge()
+    photo.stream.seek(0)
     try:
         with Image.open(photo.stream) as source:
             if source.format not in ('JPEG','PNG','WEBP'): raise ValueError('Upload a JPEG, PNG or WebP photo.')
