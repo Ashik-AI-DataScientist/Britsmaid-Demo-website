@@ -3,6 +3,8 @@ import copy
 import json
 import unittest
 import uuid
+import socket
+from unittest.mock import MagicMock
 from datetime import timedelta
 from unittest.mock import patch
 import test_cms as baseline
@@ -13,6 +15,18 @@ def ics(start,end,uid='ota-test'):
     return ('BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\nBEGIN:VEVENT\r\nUID:'+uid+'\r\nDTSTART;VALUE=DATE:'+start.replace('-','')+'\r\nDTEND;VALUE=DATE:'+end.replace('-','')+'\r\nSUMMARY:Private guest name must not be copied\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n').encode()
 
 class OperationsTests(unittest.TestCase):
+    def test_calendar_socket_uses_only_validated_public_addresses(self):
+        public=(socket.AF_INET,socket.SOCK_STREAM,6,'',('93.184.216.34',443))
+        private=(socket.AF_INET,socket.SOCK_STREAM,6,'',('127.0.0.1',443))
+        connection=MagicMock()
+        with patch.object(ops.socket,'getaddrinfo',return_value=[public]) as dns,patch.object(ops.socket,'socket',return_value=connection):
+            self.assertIs(ops.public_connection(('www.airbnb.com',443)),connection)
+            self.assertEqual(dns.call_count,1)
+            connection.connect.assert_called_once_with(('93.184.216.34',443))
+        with patch.object(ops.socket,'getaddrinfo',return_value=[public,private]),patch.object(ops.socket,'socket') as factory:
+            with self.assertRaises(ValueError):ops.public_connection(('www.airbnb.com',443))
+            factory.assert_not_called()
+
     content=baseline.ContentTests.content
     post=baseline.ContentTests.post
     def setUp(self):

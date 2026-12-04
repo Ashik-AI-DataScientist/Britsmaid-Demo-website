@@ -81,6 +81,18 @@ class SearchAndUI(unittest.TestCase):
         self.assertIn('noindex',self.client.get('/').headers['X-Robots-Tag'])
         self.assertEqual(self.client.get('/robots.txt').text,'User-agent: *\nDisallow: /\n')
         self.assertNotIn('<loc>',self.client.get('/sitemap.xml').text)
+    def test_property_sitemap_images_modified_dates_and_private_routes(self):
+        import xml.etree.ElementTree as ET
+        self.origin()
+        root=ET.fromstring(self.client.get('/sitemap.xml').text)
+        ns={'s':'http://www.sitemaps.org/schemas/sitemap/0.9','i':'http://www.google.com/schemas/sitemap-image/1.1'}
+        listings=[x for x in root.findall('s:url',ns) if '/stays/' in x.find('s:loc',ns).text]
+        self.assertTrue(listings)
+        for listing in listings:
+            self.assertTrue(listing.find('s:lastmod',ns).text)
+            self.assertTrue(listing.findall('i:image/i:loc',ns))
+        for path in ['/calendar/invalid.ics','/health']:
+            self.assertIn('noindex',self.client.get(path).headers.get('X-Robots-Tag',''))
     def test_public_links_and_self_hosted_fonts(self):
         paths=['/','/stay.html',*('/'+p for p in cms.SERVICE_PAGES),'/partner-with-us.html','/sell-your-property.html','/stays/aluva-villa','/stays/kumbalangi-villa']
         checked=set()

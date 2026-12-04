@@ -173,7 +173,7 @@ def headers(response):
         response.headers['X-Robots-Tag']='noindex, nofollow'
     elif response.content_type.startswith('text/html') and (not settings().get('site_url') or response.status_code>=400 or request.path.startswith(('/feedback','/api/'))):
         response.headers['X-Robots-Tag']='noindex, nofollow'
-    elif request.path.startswith('/api/'):
+    elif request.path.startswith(('/api/','/calendar/')) or request.path=='/health':
         response.headers['X-Robots-Tag']='noindex, nofollow'
     return response
 
@@ -518,7 +518,7 @@ def render_public(name):
             source=source.replace('<section class="hero home-hero no-border">','<section class="hero home-hero no-border" style="--hero-photo:url(\''+html.escape(s['hero_image'],quote=True)+'\')">')
             review_section=render_template('reviews.html',reviews=public_reviews[:6],properties=props)
             source=source.replace('<section id="management">',review_section+'<section id="management">')
-            base=s['site_url'];schema={'@context':'https://schema.org','@type':'Organization','name':s['site_name'],'email':s['email'],'telephone':s['phone'],'areaServed':{'@type':'State','name':'Kerala'}}
+            base=s['site_url'];schema={'@context':'https://schema.org','@type':'Organization','name':s['site_name'],'legalName':'Britsmaid Property Management Kerala Private Limited','email':s['email'],'telephone':s['phone'],'areaServed':{'@type':'State','name':'Kerala'}}
             if base: schema.update(url=base,logo=base+'/assets/britsmaid-mark.png')
             source=seo_document(source,s['home_seo_title'],s['home_seo_description'],base+'/' if base else '',base+s['hero_image'] if base else '',schema)
     if name!='index.html':
@@ -547,7 +547,7 @@ def villa(slug):
     source=render_template('villa.html',p=p,header=header,footer=footer,blocks=property_blocks(p),reviews=reviews,quick_whatsapp=quick_whatsapp,property_url=canonical)
     schema={'@context':'https://schema.org','@type':'LodgingBusiness','name':p['name'],'description':p['summary'],'numberOfRooms':p['bedrooms'],'telephone':s['phone'],'address':{'@type':'PostalAddress','addressLocality':p['location'],'addressRegion':'Kerala','addressCountry':'IN'},'containsPlace':{'@type':'Accommodation','numberOfBedrooms':p['bedrooms'],'numberOfBathroomsTotal':p['bathrooms'],'occupancy':{'@type':'QuantitativeValue','value':p['guests']}}}
     if base: schema.update(url=canonical,image=[base+x['url'] for x in p['photos']])
-    if canonical:schema={'@context':'https://schema.org','@graph':[schema,breadcrumbs(base,[('Home','/'),('Private villas','/stay.html'),(p['name'],'/stays/'+slug)])]}
+    if canonical:schema={'@context':'https://schema.org','@graph':[schema,breadcrumbs(base,[('Home','/'),('Our homes','/stay.html'),(p['name'],'/stays/'+slug)])]}
     title=p.get('seo_title') or p['name']+' | '+str(p['bedrooms'])+' Bedroom Villa | Britsmaid'
     description=p.get('seo_description') or f"{p['bedrooms']}-bedroom private villa in {p['location']} for up to {p['guests']} guests. View real photos and amenities, then enquire on WhatsApp for your dates."
     starter=PROPERTY_META.get(slug,{})
@@ -570,9 +570,14 @@ def robots():
 
 @app.get('/sitemap.xml')
 def sitemap():
-    base=settings()['site_url'];paths=['/','/stay.html',*('/'+p for p in SERVICE_PAGES),'/partner-with-us.html','/sell-your-property.html']+['/stays/'+p['slug'] for p in property_rows()]
+    base=settings()['site_url'];props=property_rows()
+    paths=['/','/stay.html',*('/'+p for p in SERVICE_PAGES),'/partner-with-us.html','/sell-your-property.html']
     items=''.join('<url><loc>'+html.escape(base+p)+'</loc></url>' for p in paths) if base else ''
-    return app.response_class('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+items+'</urlset>',mimetype='application/xml')
+    if base:
+        for p in props:
+            images=''.join('<image:image><image:loc>'+html.escape(base+photo['url'])+'</image:loc></image:image>' for photo in p['photos'])
+            items+='<url><loc>'+html.escape(base+'/stays/'+p['slug'])+'</loc><lastmod>'+html.escape(p['updated_at'])+'</lastmod>'+images+'</url>'
+    return app.response_class('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">'+items+'</urlset>',mimetype='application/xml')
 
 def breadcrumbs(base,items):
     return {'@type':'BreadcrumbList','itemListElement':[{'@type':'ListItem','position':i+1,'name':name,'item':base+path} for i,(name,path) in enumerate(items)]}

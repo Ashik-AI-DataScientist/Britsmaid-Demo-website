@@ -2,6 +2,7 @@
 from review_ratings import rating_value
 from notifications import enqueue
 import hashlib
+import http.client
 import io
 import ipaddress
 import json
@@ -16,7 +17,7 @@ import uuid
 from pathlib import Path
 from datetime import date, datetime, timedelta, timezone
 from urllib.parse import urlparse
-from urllib.request import Request, build_opener, HTTPRedirectHandler
+from urllib.request import Request, build_opener, HTTPRedirectHandler, HTTPSHandler, ProxyHandler
 from zoneinfo import ZoneInfo
 from flask import abort, jsonify, request, session, render_template
 from icalendar import Calendar, Event
@@ -55,10 +56,39 @@ def validate_feed_url(url,resolve=True):
 class NoRedirects(HTTPRedirectHandler):
     def redirect_request(self,req,fp,code,msg,headers,newurl):return None
 
+def public_connection(address,timeout=12,source_address=None):
+    # Validate the exact resolved addresses used for the socket, avoiding a
+    # validation/fetch DNS race. TLS still verifies the original OTA hostname.
+    host,port=address
+    if port!=443:raise ValueError('Calendar connections must use HTTPS.')
+    addresses=socket.getaddrinfo(host,port,type=socket.SOCK_STREAM)
+    if not addresses or any(not ipaddress.ip_address(x[4][0]).is_global for x in addresses):
+        raise ValueError('Calendar address must resolve to a public internet service.')
+    last_error=None
+    for family,kind,proto,_,sockaddr in addresses:
+        connection=socket.socket(family,kind,proto)
+        try:
+            connection.settimeout(timeout)
+            if source_address:connection.bind(source_address)
+            connection.connect(sockaddr)
+            return connection
+        except OSError as error:
+            last_error=error;connection.close()
+    raise last_error or OSError('Calendar provider could not be reached.')
+
+class CalendarHTTPSConnection(http.client.HTTPSConnection):
+    def __init__(self,*args,**kwargs):
+        super().__init__(*args,**kwargs)
+        self._create_connection=public_connection
+
+class CalendarHTTPSHandler(HTTPSHandler):
+    def https_open(self,req):
+        return self.do_open(CalendarHTTPSConnection,req,context=self._context)
+
 def fetch_ics(url):
     # Only trusted OTA domains, public addresses and direct URLs. No private-network URLs or redirects.
     validate_feed_url(url)
-    opener=build_opener(NoRedirects())
+    opener=build_opener(ProxyHandler({}),NoRedirects(),CalendarHTTPSHandler())
     with opener.open(Request(url,headers={'User-Agent':'BritsmaidCalendar/1.0','Accept':'text/calendar'}),timeout=12) as response:
         if response.status!=200:raise ValueError('Calendar provider did not return a valid feed.')
         raw=response.read(2_000_001)
