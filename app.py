@@ -558,6 +558,7 @@ def render_public(name):
             review_section=render_template('reviews.html',reviews=public_reviews[:6],properties=props)
             source=source.replace('<section id="management">',review_section+'<section id="management">')
             base=s['site_url'];schema={'@context':'https://schema.org','@type':'Organization','name':s['site_name'],'legalName':'Britsmaid Property Management Kerala Private Limited','email':s['email'],'telephone':s['phone'],'areaServed':{'@type':'State','name':'Kerala'}}
+            schema.update(address={'@type':'PostalAddress','streetAddress':'60/44, 3rd Floor, JC Chambers V 852, Panampilly Nagar','addressLocality':'Ernakulam','postalCode':'682036','addressRegion':'Kerala','addressCountry':'IN'},sameAs=['https://www.facebook.com/profile.php?id=61592764865212','https://www.instagram.com/britsmaid_property/'],identifier={'@type':'PropertyValue','propertyID':'CIN','value':'U74200KL2026PTC103743'})
             if base: schema.update(url=base,logo=base+'/assets/britsmaid-mark.png')
             source=seo_document(source,s['home_seo_title'],s['home_seo_description'],base+'/' if base else '',base+s['hero_image'] if base else '',schema)
     if name!='index.html':
